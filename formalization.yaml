@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Obstructions to Lifting Flat Modules Over Ring Quotients (MathOverflow 289825)"
+  description: >-
+    Unconditional, universe-polymorphic Lean 4 disproof of MathOverflow question
+    289825 (posed by Fred.Fred, January 2018), with companion AMS LaTeX paper in
+    paper/mathoverflow_289825.tex. Proves across every pair of universe levels
+    (u, v) that not every flat module over a quotient R / I of a commutative
+    ring R admits a flat R-module lift F with (R / I) tensor_R F isomorphic to N
+    over R / I (even across a square-zero principal ideal and with no universe
+    restriction on F). Establishes an exact necessary and sufficient lifting
+    criterion for two-step syzygy differential flat modules along the truncated
+    polynomial surjection A[x]/(x^3) -> A[x]/(x^2) over any commutative ring A
+    (splitting of the second syzygy inclusion, equivalently projective dimension
+    at most 1 when P_1 is projective), and instantiates it in pure ZFC over the
+    countable-product Boolean ring prod_{n in N} F_2 via a non-projective
+    maximal ideal containing the finitely supported sequences.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.AC", "math.RA", "math.KT"]
+  msc2020: ["13C11", "13D10", "13D05", "16E50", "06E15"]
+
+sources:
+  - title: "Flat Modules Over Ring Quotients Need Not Lift: A Sharp Truncated-Polynomial Criterion and Disproof of MathOverflow Question 289825"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_289825.tex"
+    relationship: "other"
+    note: "Original exact biconditional flat-lifting criterion for two-step syzygy differential modules along A[x]/(x^3) -> A[x]/(x^2), self-contained ZFC Boolean counterexample disproving MathOverflow 289825 across all universes (plus Noetherian regular and flat-contramodule consequences), and standalone AMS LaTeX exposition (paper/mathoverflow_289825.tex, paper/mathoverflow_289825.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Lifting flat modules over ring quotients"
+    contributors:
+      - name: "Fred.Fred"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/289825"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/289825"
+    relationship: "background"
+    note: "MathOverflow question 289825 (January 2018) asking whether every flat module over a quotient R / I of a commutative ring R lifts to a flat R-module, beyond the countably presented case obtained by lifting countable directed systems via Lazard's theorem."
+    license: "CC-BY-SA-3.0"
+    author_endorsement: "not-contacted"
+  - title: "Complexe cotangent et deformations. I"
+    authors:
+      - "Luc Illusie"
+    id: "https://doi.org/10.1007/BFb0059052"
+    type: "book"
+    location: "Lecture Notes in Mathematics, vol. 239, Springer-Verlag, Berlin-New York, 1971"
+    relationship: "background"
+    note: "Classical infinitesimal deformation theory showing that lifting a flat (R / I)-module N across a square-zero ideal I^2 = 0 is governed by a canonical obstruction class in Ext^2_{R / I}(N, I tensor_{R / I} N)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Endomorphism rings of quasi-injective modules"
+    authors:
+      - "Barbara L. Osofsky"
+    id: "https://doi.org/10.4153/CJM-1968-086-3"
+    type: "article"
+    location: "Canadian Journal of Mathematics 20 (1968), 895-903"
+    relationship: "background"
+    note: "Foundational results on non-projective ideals of infinite products of fields and flat modules of projective dimension at least 2."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, unconditional universe-polymorphic disproof of
+    MathOverflow question 289825 across all universe pairs (u, v), arbitrary
+    lift-universe Type 0 counterexample over the Boolean ring N -> ZMod 2, and
+    exact biconditional flat-lifting criterion for two-step syzygy differential
+    modules along A[x]/(x^3) -> A[x]/(x^2) over arbitrary commutative rings A.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system constructing and formalizing the truncated-polynomial A[x]/(x^3) -> A[x]/(x^2) exact flat-lifting characterization and Boolean parity-diagonalization counterexample in Lean 4, with independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 35 minutes end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 289825; formalized over 7 minimal Mathlib imports without sorry, decide, native_decide, maxHeartbeats overrides, or non-standard axioms."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the truncated-polynomial exact lifting criterion and self-contained Boolean counterexample, wrote Mathoverflow289825.lean, and prepared paper/mathoverflow_289825.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator against a 39-line pure-Mathlib Challenge.lean across all universes (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity audit against MathOverflow question 289825, and programmatic declaration-level alignment verification against paper/mathoverflow_289825.tex."
+
+alignment:
+  namespace: "Mathoverflow289825"
+  statements:
+    - source: "Theorem 1.2(iii) and Corollary 1.3 (paper/mathoverflow_289825.tex); universe-polymorphic disproof of MathOverflow 289825"
+      lean: "Mathoverflow289825.mathoverflow_289825"
+      module: "Mathoverflow289825"
+      status: "proved"
+      note: "Disproves across all universe pairs (u, v) the assertion that every flat (R / I)-module N : Type v over a quotient of a commutative ring R : Type u admits a flat R-module lift F : Type (max u v) with (R / I) tensor_R F linearly isomorphic to N over R / I."
+    - source: "Theorem 1.2(iii) (paper/mathoverflow_289825.tex); Type 0 counterexample ruling out flat lifts in every universe Type w"
+      lean: "Mathoverflow289825.exists_counterexample_small"
+      module: "Mathoverflow289825"
+      status: "proved"
+      note: "Constructs R_0 = TruncCubic (N -> ZMod 2) : Type, square-zero principal ideal I_0 = (x^2), and a flat (R_0 / I_0)-module N_0 : Type admitting no flat R_0-module lift F : Type w in any universe w."
+    - source: "Theorem 1.1(ii) (paper/mathoverflow_289825.tex); exact retraction characterization of flat lifting along A[x]/(x^3) -> A[x]/(x^2)"
+      lean: "Mathoverflow289825.hasFlatLift_syzygy_iff_retraction"
+      module: "Mathoverflow289825"
+      status: "proved"
+      note: "Proves for any commutative ring A and exact sequence 0 -> M_0 -> P_1 -> P_0 -> M_2 -> 0 with P_0 projective and M_0, P_1 / im(i_0), M_2 flat over A that the syzygy differential flat module over A[x]/(x^2) lifts to a flat A[x]/(x^3)-module if and only if i_0 admits an A-linear retraction."
+    - source: "Theorem 1.1(iii) (paper/mathoverflow_289825.tex); exact projective-dimension-1 criterion for flat lifting"
+      lean: "Mathoverflow289825.hasFlatLift_syzygy_iff_projective"
+      module: "Mathoverflow289825"
+      status: "proved"
+      note: "Proves when P_0 and P_1 are both projective over A that the syzygy differential flat module over A[x]/(x^2) admits a flat A[x]/(x^3)-lift if and only if the first syzygy P_1 / im(i_0) is projective over A."

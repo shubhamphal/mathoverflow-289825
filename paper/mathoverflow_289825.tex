@@ -1,0 +1,546 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Ext}{\mathrm{Ext}}
+\newcommand{\Tor}{\mathrm{Tor}}
+\newcommand{\Hom}{\mathrm{Hom}}
+\newcommand{\im}{\mathrm{im}}
+\newcommand{\pdim}{\mathrm{pdim}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\supp}{\mathrm{supp}}
+\newcommand{\pr}{\mathrm{pr}}
+\newcommand{\fin}{\mathrm{fin}}
+\newcommand{\DualRing}{\mathrm{DualRing}}
+\newcommand{\TruncCubic}{\mathrm{TruncCubic}}
+\newcommand{\leandecl}[2]{\texttt{#1} (line~#2)}
+
+\title[Flat Modules Over Ring Quotients Need Not Lift]{Flat Modules Over Ring Quotients Need Not Lift:\\ A Sharp Truncated-Polynomial Criterion and Disproof of MathOverflow Question 289825}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\date{December 2026}
+
+\subjclass[2020]{Primary 13C11, 13D10; Secondary 13D05, 16E50, 06E15}
+\keywords{Flat modules, infinitesimal lifting, square-zero extensions, projective dimension of flat modules, Boolean rings, von Neumann regular rings, flat contramodules, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+We answer MathOverflow question~289825 in the negative by proving that a flat module over a quotient $R/I$ of a commutative ring $R$ need not admit a flat $R$-module lift $F$ satisfying $(R/I) \otimes_R F \cong N$, even when $I = (x^2)$ is a principal square-zero ideal. More precisely, let $A$ be any commutative ring, set $R = A[x]/(x^3)$ and $I = (x^2)$ so that $R/I \cong A[x]/(x^2)$, and let $0 \to M_0 \xrightarrow{i_0} P_1 \xrightarrow{d_1} P_0 \xrightarrow{\varepsilon} M_2 \to 0$ be an exact sequence of $A$-modules with $P_0$ projective and $M_0$, $P_1/\im(i_0)$, and $M_2$ flat over $A$. Equipping $N = M_0 \oplus P_1 \oplus P_0 \oplus M_2$ with the $(R/I)$-action in which $\bar{x} = x \bmod I$ acts via the square-zero differential $D(m_0, p_1, p_0, m_2) = (0, i_0(m_0), d_1(p_1), \varepsilon(p_0))$, we show by an elementary, self-contained argument that $N$ is flat over $R/I$, and that $N$ lifts to a flat $R$-module if and only if $i_0$ admits an $A$-linear retraction; when $P_1$ is also projective, this holds if and only if the first syzygy $P_1/\im(i_0)$ is projective over $A$ (equivalently, $\pdim_A(M_2) \le 1$). Thus a non-liftable flat $A[x]/(x^2)$-module exists over $A[x]/(x^3)$ whenever $A$ admits a flat module of projective dimension at least~$2$. Instantiating the criterion in $\mathrm{ZFC}$ over the countable-product Boolean ring $A = \prod_{n \in \N} \F_2$ via a short parity-diagonalization proof that no maximal ideal containing $\bigoplus_{n \in \N} \F_2$ is projective yields an explicit counterexample across all Grothendieck universes, while Osofsky's theorem on $k(y, z)$ over $k[y, z]$ ($k$ uncountable) yields a Noetherian counterexample of minimal Krull dimension, and reduction modulo $x^2$ likewise shows non-surjectivity from $x$-adically complete flat $A[[x]]$-modules and flat $A[[x]]$-contramodules. Both the exact truncated-polynomial criterion and the unconditional universe-polymorphic disproof are formally verified in Lean~4 over Mathlib with zero custom axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+Let $R$ be a commutative ring (with identity), let $I \triangleleft R$ be an ideal, and write $\bar{R} := R/I$. By extension of scalars, every flat $R$-module $F$ reduces to a flat $\bar{R}$-module $\bar{R} \otimes_R F$. In MathOverflow question~289825~\cite{Fre18}, \texttt{Fred.Fred} asked whether this reduction is always essentially surjective, and more generally which flat $\bar{R}$-modules admit a flat lift to~$R$:
+\begin{quote}
+\emph{Given a commutative ring $R$, an ideal $I \triangleleft R$, and a flat $(R/I)$-module $N$, does there always exist a flat $R$-module $F$ such that $(R/I) \otimes_R F \cong N$ as $(R/I)$-modules?}
+\end{quote}
+
+\begin{definition}[Flat lift; \leandecl{HasFlatLift}{62}]\label{def:lift}
+For a commutative ring $R$, an ideal $I \triangleleft R$, and an $(R/I)$-module $N$, we say that $N$ \emph{admits a flat lift to $R$} if there exists a flat $R$-module $F$ together with an $(R/I)$-linear isomorphism $(R/I) \otimes_R F \xrightarrow{\sim} N$.
+\end{definition}
+
+Several familiar obstructions to lifting \emph{projective} modules disappear when one allows arbitrary \emph{flat} lifts. By Lazard's theorem~\cite{Gov65,Laz69}, every flat $\bar{R}$-module $N$ is a directed colimit $\varinjlim_{\lambda} \bar{R}^{n_\lambda}$ of finitely generated free $\bar{R}$-modules. As observed in~\cite{Fre18}, whenever the indexing poset can be taken to be $(\N, \le)$---equivalently, whenever $N$ is countably presented---lifting each transition matrix $\bar{R}^{n_k} \to \bar{R}^{n_{k+1}}$ entrywise to a matrix $R^{n_k} \to R^{n_{k+1}}$ produces a directed system of finite free $R$-modules whose colimit $F = \varinjlim_k R^{n_k}$ is flat over $R$ and satisfies $\bar{R} \otimes_R F \cong N$, with \emph{no} hypothesis on $I$. For instance, as noted by Rickard in the discussion of~\cite{Fre18}, the projective $(\Z/6\Z)$-module $\Z/2\Z$ has no projective lift to $\Z$ (since $\Z$ is connected and $\Z/2\Z$ has non-constant local rank), yet setting $A_k = (3) : \Z \to \Z$ lifts the idempotent transition map $3 \equiv 1 \pmod 2$ and $3 \equiv 0 \pmod 3$, producing the flat $\Z$-lift $F = \Z[1/3]$ with $(\Z/6\Z) \otimes_\Z \Z[1/3] \cong \Z/2\Z$.
+
+From the viewpoint of infinitesimal deformation theory (Illusie~\cite[Chap.~III]{Ill71}; see also Lowen~\cite{Low05}, Lieblich~\cite{Lie06}, and the Stacks Project~\cite[Tag~08VW]{Sta26}), lifting a flat $\bar{R}$-module $N$ across a square-zero ideal $I$ ($I^2 = 0$) is controlled by a canonical obstruction class
+\begin{equation}\label{eq:obs}
+  \mathfrak{o}(N) \in \Ext^2_{\bar{R}}\bigl(N,\, I \otimes_{\bar{R}} N\bigr),
+\end{equation}
+which vanishes if and only if $N$ admits a flat lift to $R$. Consequently, every flat $\bar{R}$-module with $\pdim_{\bar{R}}(N) \le 1$ lifts across every nilpotent ideal---recovering the countably presented case over nilpotent extensions, since every countably presented flat module has projective dimension at most~$1$~\cite{Gob70,Jen72}, and showing that over a countable ring $\bar{R}$ no counterexample can arise along a nilpotent ideal. On the other hand, the existence of \eqref{eq:obs} alone does not exhibit a pair $(R/I, N)$ with $\mathfrak{o}(N) \neq 0$, because $N$ appears simultaneously in both arguments of $\Ext^2_{\bar{R}}(N, I \otimes_{\bar{R}} N)$. Related literature on lifting modules over local rings~\cite{ADS93,NSW13} and on adic completion of flat modules and flat contramodules~\cite{Eno95,Yek18,Pos21,BPS22} leaves the existence of non-liftable flat modules open as well.
+
+\subsection*{Main results}
+We resolve MathOverflow question~289825 in the negative by proving a completely self-contained, sharp biconditional criterion for lifting two-step syzygy differential modules across the cubic-to-dual truncation $A[x]/(x^3) \twoheadrightarrow A[x]/(x^2)$ over an arbitrary commutative ring $A$, and instantiating it in $\mathrm{ZFC}$ over the countable-product Boolean ring $A = \prod_{n \in \N} \F_2$. Neither derived categories nor $\Ext$-groups are needed in the proof: the entire obstruction and its converse reduce to elementary linear algebra and idealwise tensor-injectivity.
+
+\begin{theorem}[Sharp truncated-polynomial flat-lifting criterion]\label{thm:criterion}
+Let $A$ be a commutative ring, set $R := A[x]/(x^3)$ and $I := (x^2) \triangleleft R$ so that $I^2 = 0$ and $R/I \cong A[x]/(x^2)$ with dual generator $\bar{x} := x \bmod I$, and let
+\begin{equation}\label{eq:four-term}
+  0 \longrightarrow M_0 \xrightarrow{\;i_0\;} P_1 \xrightarrow{\;d_1\;} P_0 \xrightarrow{\;\varepsilon\;} M_2 \longrightarrow 0
+\end{equation}
+be an exact sequence of $A$-modules such that $P_0$ is projective over $A$ and $M_0$, $M_1 := P_1/\im(i_0)$, and $M_2$ are flat over $A$. Equip
+\[
+  N := M_0 \oplus P_1 \oplus P_0 \oplus M_2
+\]
+with the $(R/I)$-module structure in which $A$ acts componentwise and $\bar{x}$ acts via the $A$-linear differential
+\begin{equation}\label{eq:diff}
+  D(m_0, p_1, p_0, m_2) := \bigl(0,\, i_0(m_0),\, d_1(p_1),\, \varepsilon(p_0)\bigr).
+\end{equation}
+Then:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item $N$ is a flat $(R/I)$-module, with $N/\bar{x}N \cong M_0 \oplus M_1 \oplus M_2$ as $A$-modules \textup{(\leandecl{syzygyDiffQuotEquiv}{671}, \leandecl{syzygyQuotModule\_\allowbreak{}flat}{857})}.
+  \item $N$ admits a flat lift $F$ to $R$ \textup{(}with no restriction on the Grothendieck universe of $F$\textup{)} if and only if $i_0 : M_0 \to P_1$ admits an $A$-linear retraction $r : P_1 \to M_0$ satisfying $r \circ i_0 = \id_{M_0}$ \textup{(\leandecl{retraction\_\allowbreak{}of\_\allowbreak{}flat\_\allowbreak{}lift}{880}, \leandecl{exists\_\allowbreak{}flat\_\allowbreak{}lift\_\allowbreak{}of\_\allowbreak{}retraction}{1390}, \leandecl{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}retraction}{1605})}.
+  \item If $P_1$ is also projective over $A$, then $N$ admits a flat lift to $R$ if and only if the first syzygy $M_1 = P_1/\im(i_0)$ is projective over $A$, equivalently if and only if $\pdim_A(M_2) \le 1$ \textup{(\leandecl{not\_\allowbreak{}exists\_\allowbreak{}flat\_\allowbreak{}lift\_\allowbreak{}of\_\allowbreak{}syzygy}{1074}, \leandecl{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}projective}{1625})}.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Explicit Boolean counterexample in $\mathrm{ZFC}$]\label{thm:boolean}
+Let $A := \prod_{n \in \N} \F_2$ be the countable-product Boolean ring, let $I_{\fin} := \{a \in A : \{n \in \N : a_n \neq 0\}\text{ is finite}\}$ be the ideal of finitely supported sequences, and let $J \triangleleft A$ be any maximal ideal with $I_{\fin} \subseteq J$. Then:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item Every finitely generated ideal of $A$ is principal \textup{(}generated by an idempotent\textup{)}, and hence every $A$-module is flat \textup{(\leandecl{boolSeq\_\allowbreak{}fg\_\allowbreak{}ideal\_\allowbreak{}principal}{1702}, \leandecl{boolSeq\_\allowbreak{}module\_\allowbreak{}flat}{1730})}.
+  \item The ideal $J$ is not projective as an $A$-module, so $\pdim_A(A/J) \ge 2$ \textup{(\leandecl{not\_\allowbreak{}projective\_\allowbreak{}of\_\allowbreak{}finSupp\_\allowbreak{}le\_\allowbreak{}maximal}{1775})}.
+  \item Let $\pi_1 : A^{(J)} \twoheadrightarrow J$ be the canonical free presentation and $M_0 := \ker(\pi_1)$. Over the commutative ring $R := A[x]/(x^3) \cong \prod_{n \in \N} \F_2[x]/(x^3)$ and its square-zero principal ideal $I := (x^2)$ \textup{(}with $R/I \cong A[x]/(x^2)$\textup{)}, the differential module $N := M_0 \oplus A^{(J)} \oplus A \oplus (A/J)$ of Theorem~\ref{thm:criterion} is flat over $R/I$, yet there exists no flat $R$-module $F$ in any Grothendieck universe with $(R/I) \otimes_R F \cong N$ as $(R/I)$-modules \textup{(\leandecl{exists\_\allowbreak{}counterexample\_\allowbreak{}of\_\allowbreak{}nonproj\_\allowbreak{}ideal}{2034}, \leandecl{exists\_\allowbreak{}counterexample\_\allowbreak{}small}{2055})}.
+\end{enumerate}
+\end{theorem}
+
+\begin{corollary}[Unconditional disproof of MathOverflow 289825; \leandecl{mathoverflow\_\allowbreak{}289825}{2104}]\label{cor:main}
+For every pair of universe levels $(u, v)$, there exist a commutative ring $R : \mathrm{Type}\;u$, an ideal $I \triangleleft R$, and a flat $(R/I)$-module $N : \mathrm{Type}\;v$ admitting no flat $R$-module lift $F : \mathrm{Type}\,(\max(u, v))$ with $(R/I) \otimes_R F \cong N$ as $(R/I)$-modules.
+\end{corollary}
+
+\subsection*{Conceptual mechanism and organization}
+The construction of $N$ in Theorem~\ref{thm:criterion} encodes a non-vanishing Yoneda square directly as a nilpotent differential. A flat module $N$ over $S = A[\bar{x}]/(\bar{x}^2)$ satisfies $\Tor_1^S(A, N) = 0$, which says precisely that multiplication by $\bar{x}$ induces a short exact sequence $0 \to N_0 \xrightarrow{\iota} N \xrightarrow{\pi} N_0 \to 0$ over $A$, where $N_0 := N/\bar{x}N$ is $A$-flat and $\bar{x} = \iota \circ \pi$; this specifies a self-extension class $\xi \in \Ext^1_A(N_0, N_0)$. A flat lift $F$ of $N$ to $R = A[x]/(x^3)$ inserts $N$ into an exact sequence $0 \to N_0 \to F \to N \to 0$ whose pullback along $\iota$ recovers $\xi$, and such an $F$ exists if and only if the Yoneda square $\xi \smile \xi \in \Ext^2_A(N_0, N_0)$ vanishes (corresponding to \eqref{eq:obs} via $(x^2) \cong A \cdot x^2$ over $S$). Taking $N_0 = M_0 \oplus M_1 \oplus M_2$ and assembling $\xi$ as the strictly upper-triangular sum of the two contiguous extensions
+\[
+  \beta : 0 \to M_0 \xrightarrow{i_0} P_1 \to M_1 \to 0,
+  \qquad
+  \alpha : 0 \to M_1 \to P_0 \xrightarrow{\varepsilon} M_2 \to 0,
+\]
+produces $N = M_0 \oplus P_1 \oplus P_0 \oplus M_2$ with differential~\eqref{eq:diff}, while the sole nonzero block of $\xi \smile \xi$ is the Yoneda product $\beta \smile \alpha \in \Ext^2_A(M_2, M_0)$, which represents the spliced two-extension~\eqref{eq:four-term}. Because $P_0$ is projective, dimension shifting identifies $\beta \smile \alpha$ with the image of $\beta$ in $\Ext^1_A(M_1, M_0)$, whose vanishing means precisely that $\beta$ splits, i.e., $i_0$ admits an $A$-linear retraction.
+
+In Section~\ref{sec:flatness} we establish the concrete flatness and torsion-cancellation lemmas over $A[x]/(x^2)$ and $A[x]/(x^3)$. Section~\ref{sec:criterion} proves Theorem~\ref{thm:criterion} in both directions, and Section~\ref{sec:boolean} proves Theorem~\ref{thm:boolean} and Corollary~\ref{cor:main}. Section~\ref{sec:corollaries} derives general consequences for rings with flat modules of projective dimension at least~$2$ (including minimal-dimension Noetherian regular counterexamples and non-lifting to $x$-adically complete flat $A[[x]]$-modules and flat $A[[x]]$-contramodules), and Section~\ref{sec:lean} documents the Lean~4 formalization.
+
+\section{Differential Flat Modules Over \texorpdfstring{$A[x]/(x^2)$}{A[x]/(x\^{}2)} and \texorpdfstring{$A[x]/(x^3)$}{A[x]/(x\^{}3)}}\label{sec:flatness}
+
+Fix a commutative ring $A$. To keep all ring constructions concrete and free of polynomial-quotient overhead, we model $A[x]/(x^2)$ by the commutative ring $S = \DualRing(A) := A \times A$ (\leandecl{DualRing}{71}) with componentwise addition, identity $(1, 0)$, multiplication
+\[
+  (a_0, a_1)(b_0, b_1) := (a_0 b_0,\, a_0 b_1 + a_1 b_0),
+\]
+constant embedding $a \mapsto (a, 0)$ (\leandecl{ofConst}{144}), augmentation $\pi_S : (a_0, a_1) \mapsto a_0$ (\leandecl{fstHom}{152}), and square-zero generator $\bar{x} := (0, 1)$ (\leandecl{eps}{160}). Likewise, we model $A[x]/(x^3)$ by the commutative ring $R = \TruncCubic(A) := A \times A \times A$ (\leandecl{TruncCubic}{405}) with componentwise addition, identity $(1, 0, 0)$, multiplication
+\[
+  (a_0, a_1, a_2)(b_0, b_1, b_2) := (a_0 b_0,\, a_0 b_1 + a_1 b_0,\, a_0 b_2 + a_1 b_1 + a_2 b_0),
+\]
+constant embedding $a \mapsto (a, 0, 0)$ (\leandecl{ofConst}{495}), augmentation $\pi_R : (a_0, a_1, a_2) \mapsto a_0$ (\leandecl{fstHom}{503}), and nilpotent elements $x := (0, 1, 0)$ and $x^2 = (0, 0, 1)$ (\leandecl{genX}{511}, \leandecl{genX2}{514}) satisfying $x \cdot x = x^2$ and $x \cdot x^2 = x^2 \cdot x = (x^2)^2 = 0$ (\leandecl{genX\_\allowbreak{}mul\_\allowbreak{}genX}{516}, \leandecl{genX\_\allowbreak{}mul\_\allowbreak{}genX2}{517}, \leandecl{genX2\_\allowbreak{}mul\_\allowbreak{}genX}{518}, \leandecl{genX2\_\allowbreak{}mul\_\allowbreak{}genX2}{519}). Let $I := R \cdot x^2 = \{(0, 0, c) : c \in A\} \triangleleft R$ (\leandecl{sqIdeal}{522}); note that $I^2 = 0$. The surjective ring homomorphism $(a_0, a_1, a_2) \mapsto (a_0, a_1)$ (\leandecl{toDual}{526}, \leandecl{toDual\_\allowbreak{}surjective}{533}) has kernel $I$ (\leandecl{ker\_\allowbreak{}toDual}{536}) and therefore induces a canonical ring isomorphism
+\begin{equation}\label{eq:quot-dual}
+  \theta : R/I \xrightarrow{\;\sim\;} S, \qquad \theta(r + I) = (r_0, r_1)
+\end{equation}
+sending $x + I \mapsto \bar{x}$ (\leandecl{quotEquivDual}{549}).
+
+Recall the equational ideal criterion for flatness: for any commutative ring $T$, a $T$-module $M$ is flat if and only if for every ideal $L \triangleleft T$, the canonical map $\iota_L \otimes_T \id_M : L \otimes_T M \to T \otimes_T M$ is injective, or equivalently its composite $\mu_L : L \otimes_T M \to M$, $\ell \otimes m \mapsto \ell \cdot m$, is injective.
+
+\begin{lemma}[Dual-number flatness criterion; \leandecl{mkModule}{168}, \leandecl{augTensor\_\allowbreak{}injective}{198}, \leandecl{flat\_\allowbreak{}mkModule}{265}]\label{lem:dual-flat}
+Let $N$ be an $A$-module and let $D : N \to N$ be an $A$-linear endomorphism satisfying $D^2 = 0$, $\ker(D) \subseteq \im(D)$, and $Q := N/\im(D)$ flat over $A$. Endow $N$ with the $S$-module structure
+\[
+  (a_0, a_1) \cdot n := a_0 n + a_1 D(n).
+\]
+Then $N$ is flat over $S$.
+\end{lemma}
+
+\begin{proof}
+Because $D$ is $A$-linear and $D^2 = 0$, the action is well-defined and satisfies $(a_0, a_1) \cdot ((b_0, b_1) \cdot n) = a_0 b_0 n + (a_0 b_1 + a_1 b_0) D(n) = ((a_0, a_1)(b_0, b_1)) \cdot n$.
+
+We first observe that for any ideal $K \triangleleft A$, equipped with the augmentation $S$-module structure $(a_0, a_1) \cdot c := a_0 c$, the additive comparison map
+\[
+  \Phi_K : K \otimes_S N \longrightarrow K \otimes_A Q, \qquad c \otimes_S n \longmapsto c \otimes_A [n],
+\]
+is injective. Indeed, $\Phi_K$ is $S$-balanced because
+\[
+  \Phi_K\bigl(c \otimes_S ((a_0, a_1) \cdot n)\bigr) = c \otimes_A \bigl(a_0 [n] + a_1 [D(n)]\bigr) = (a_0 c) \otimes_A [n] = \Phi_K\bigl(((a_0, a_1) \cdot c) \otimes_S n\bigr),
+\]
+using $[D(n)] = 0$ in $Q = N/\im(D)$. In the opposite direction, the $A$-bilinear map $K \times Q \to K \otimes_S N$ sending $(c, [n]) \mapsto c \otimes_S n$ is well-defined because for every $m \in N$,
+\[
+  c \otimes_S D(m) = c \otimes_S (\bar{x} \cdot m) = (\bar{x} \cdot c) \otimes_S m = 0 \otimes_S m = 0;
+\]
+its induced additive map $\Psi_K : K \otimes_A Q \to K \otimes_S N$ satisfies $\Psi_K(\Phi_K(c \otimes_S n)) = c \otimes_S n$ on pure tensors, so $\Psi_K \circ \Phi_K = \id_{K \otimes_S N}$ and $\Phi_K$ is injective.
+
+Now let $L \triangleleft S$ be any ideal. Define the ideals of $A$
+\[
+  L_0 := \{a \in A : \exists b \in A,\; (a, b) \in L\},
+  \qquad
+  L_1 := \{b \in A : (0, b) \in L\},
+\]
+each given the augmentation $S$-action, and the $S$-linear maps $g : L_1 \to L$, $g(b) := (0, b)$ (which is $S$-linear since $(a_0, a_1)(0, b) = (0, a_0 b)$), and $f : L \to L_0$, $f(a, b) := a$. Plainly $f$ is surjective and $\ker(f) = \im(g)$, so by right exactness of $- \otimes_S N$,
+\[
+  L_1 \otimes_S N \xrightarrow{\;g \otimes \id_N\;} L \otimes_S N \xrightarrow{\;f \otimes \id_N\;} L_0 \otimes_S N \longrightarrow 0
+\]
+is exact. Moreover, since $D(\im(D)) = 0$ and $\ker(D) \subseteq \im(D)$, the operator $D$ factors through an injective $A$-linear map $\bar{D} : Q \hookrightarrow N$, $\bar{D}([n]) = D(n)$.
+
+Write $\nu_K : K \otimes_A Q \to Q$, $c \otimes_A q \mapsto c q$, for the composite of $\iota_K \otimes_A \id_Q$ with $A \otimes_A Q \xrightarrow{\sim} Q$; since $Q$ is $A$-flat, $\nu_K$ is injective for every ideal $K \triangleleft A$. Let $u \in L \otimes_S N$ satisfy $\mu_L(u) = 0$. Checking on pure tensors $(a, b) \otimes_S n$ gives
+\[
+  [\mu_L(u)] = \nu_{L_0}\bigl(\Phi_{L_0}((f \otimes \id_N)(u))\bigr) \in Q
+\]
+(as $[(a, b) \cdot n] = [a n + b D(n)] = a [n]$). Since $\mu_L(u) = 0$ and both $\nu_{L_0}$ and $\Phi_{L_0}$ are injective, $(f \otimes \id_N)(u) = 0$, so $u = (g \otimes \id_N)(v)$ for some $v \in L_1 \otimes_S N$. Checking on pure tensors $b \otimes_S n$ likewise gives
+\[
+  \mu_L\bigl((g \otimes \id_N)(v)\bigr) = \bar{D}\bigl(\nu_{L_1}(\Phi_{L_1}(v))\bigr) \in N
+\]
+(as $(0, b) \cdot n = b D(n) = \bar{D}(b[n])$). From $\mu_L(u) = 0$ and injectivity of $\bar{D}$, $\nu_{L_1}$, and $\Phi_{L_1}$, we obtain $v = 0$ and hence $u = 0$. Therefore $\mu_L$ is injective and $N$ is flat over $S$.
+\end{proof}
+
+An analogous three-step filtration characterizes flatness of differential modules over $R = A[x]/(x^3)$ and yields the positive half of Theorem~\ref{thm:criterion}.
+
+\begin{lemma}[Truncated-cubic flatness criterion; \leandecl{TruncCubic.\allowbreak{}flat\_\allowbreak{}mkModule}{1187}]\label{lem:cubic-flat}
+Let $F$ be an $A$-module and let $T : F \to F$ be an $A$-linear endomorphism satisfying $T^3 = 0$, $\ker(T) \subseteq \im(T^2)$, $\ker(T^2) \subseteq \im(T)$, and $Q := F/\im(T)$ flat over $A$. Endow $F$ with the $R$-module structure \textup{(\leandecl{TruncCubic.\allowbreak{}mkModule}{1090})}
+\[
+  (a_0, a_1, a_2) \cdot z := a_0 z + a_1 T(z) + a_2 T^2(z).
+\]
+Then $F$ is flat over $R$.
+\end{lemma}
+
+\begin{proof}
+Since $T^3 = 0$, the formula defines an $R$-module structure with $x \cdot z = T(z)$ and $x^2 \cdot z = T^2(z)$. Exactly as in Lemma~\ref{lem:dual-flat}, for every ideal $K \triangleleft A$ carrying the augmentation $R$-action $(a_0, a_1, a_2) \cdot c := a_0 c$, the additive map $\Phi_K : K \otimes_R F \to K \otimes_A Q$, $c \otimes_R z \mapsto c \otimes_A [z]$, admits a left inverse $c \otimes_A [z] \mapsto c \otimes_R z$ (since $c \otimes_R T(y) = (x \cdot c) \otimes_R y = 0$ and $[T(z)] = [T^2(z)] = 0$ in $Q$) and is therefore injective (\leandecl{cubicAugTensor\_\allowbreak{}injective}{1121}).
+
+Furthermore, $T$ and $T^2$ induce two injective $A$-linear maps on $Q = F/\im(T)$:
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+  \item $\bar{T}_1 : Q \to F/\im(T^2)$, $[z] \mapsto T(z) + \im(T^2)$, is well-defined and injective: if $T(z) = T^2(y)$, then $z - T(y) \in \ker(T) \subseteq \im(T^2)$, so $z - T(y) = T^2(w)$ for some $w \in F$, giving $z = T(y + T(w)) \in \im(T)$.
+  \item $\bar{T}_2 : Q \to F$, $[z] \mapsto T^2(z)$, is well-defined (as $T^3 = 0$) and injective because $\ker(T^2) \subseteq \im(T)$.
+\end{enumerate}
+
+Given any ideal $L \triangleleft R$, let $L' := \{r \in L : r_0 = 0\} \triangleleft R$ and form the three ideals of $A$
+\[
+  L_0 := \{a : \exists b, c,\, (a, b, c) \in L\}, \quad
+  L_1 := \{b : \exists c,\, (0, b, c) \in L\}, \quad
+  L_2 := \{c : (0, 0, c) \in L\},
+\]
+each with the augmentation $R$-action. The $R$-linear exact sequences $L' \xrightarrow{g_0} L \xrightarrow{f_0} L_0 \to 0$ and $L_2 \xrightarrow{g_1} L' \xrightarrow{f_1} L_1 \to 0$ (where $g_0$ is the inclusion, $f_0(a, b, c) = a$, $g_1(c) = (0, 0, c)$, and $f_1(0, b, c) = b$) remain right exact after $- \otimes_R F$. Let $u \in L \otimes_R F$ satisfy $\mu_L(u) = 0$, and let $\nu_K : K \otimes_A Q \hookrightarrow Q$ again denote the multiplication map (injective by $A$-flatness of $Q$). On pure tensors:
+\begin{align*}
+  \mu_L(u) + \im(T) &= \nu_{L_0}\bigl(\Phi_{L_0}((f_0 \otimes \id_F)(u))\bigr) \in Q, \\
+  \mu_L((g_0 \otimes \id_F)(v)) + \im(T^2) &= \bar{T}_1\bigl(\nu_{L_1}(\Phi_{L_1}((f_1 \otimes \id_F)(v)))\bigr) \in F/\im(T^2), \\
+  \mu_L\bigl((g_0 \otimes \id_F)((g_1 \otimes \id_F)(w))\bigr) &= \bar{T}_2\bigl(\nu_{L_2}(\Phi_{L_2}(w))\bigr) \in F
+\end{align*}
+for all $v \in L' \otimes_R F$ and $w \in L_2 \otimes_R F$. Since $\mu_L(u) = 0$, the first identity and injectivity of $\nu_{L_0}, \Phi_{L_0}$ give $(f_0 \otimes \id_F)(u) = 0$, so $u = (g_0 \otimes \id_F)(v)$ for some $v \in L' \otimes_R F$; the second identity and injectivity of $\bar{T}_1, \nu_{L_1}, \Phi_{L_1}$ then give $(f_1 \otimes \id_F)(v) = 0$, so $v = (g_1 \otimes \id_F)(w)$ for some $w \in L_2 \otimes_R F$; and the third identity together with injectivity of $\bar{T}_2, \nu_{L_2}, \Phi_{L_2}$ gives $w = 0$. Hence $u = 0$, so $F$ is flat over $R$.
+\end{proof}
+
+The negative half of Theorem~\ref{thm:criterion} requires only a single flatness input over $R = \TruncCubic(A)$: the identity $\ker(x^2 : F \to F) = x F$.
+
+\begin{lemma}[Principal reduction and $x^2$-torsion in flat $R$-modules; \leandecl{one\_\allowbreak{}tmul\_\allowbreak{}quot\_\allowbreak{}eq\_\allowbreak{}zero\_\allowbreak{}iff}{558}, \leandecl{exists\_\allowbreak{}genX\_\allowbreak{}smul\_\allowbreak{}of\_\allowbreak{}genX2\_\allowbreak{}smul\_\allowbreak{}eq\_\allowbreak{}zero}{589}]\label{lem:x2-ker}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item For any commutative ring $T$, any element $t \in T$, and any $T$-module $F$, an element $z \in F$ satisfies $1 \otimes_T z = 0$ in $(T/(t)) \otimes_T F$ if and only if $z \in t F$.
+  \item For any commutative ring $A$, any flat module $F$ over $R = \TruncCubic(A)$, and any $z \in F$, if $x^2 z = 0$, then there exists $y \in F$ such that $x y = z$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) If $z = t y$, then $1 \otimes_T (t y) = (t + (t)) \otimes_T y = 0$. Conversely, the $T$-bilinear pairing $(T/(t)) \times F \to F/tF$, $(\bar{r}, y) \mapsto r y + tF$, is well-defined because if $r \in (t)$ then $r y \in t F$, and its induced map $(T/(t)) \otimes_T F \to F/tF$ sends $1 \otimes_T z \mapsto z + tF$; thus $1 \otimes_T z = 0$ forces $z \in t F$.
+
+(ii) Let $K := R \cdot x = \{r \in R : r_0 = 0\} \triangleleft R$. Multiplication by $x^2$ sends $r = (r_0, r_1, r_2) \mapsto (0, 0, r_0)$, whose kernel is precisely $K$, so it descends to an injective $R$-linear map $\mu : R/K \hookrightarrow R$ with $\mu(1 + K) = x^2$. Since $F$ is flat over $R$, the map $\mu \otimes_R \id_F : (R/K) \otimes_R F \to R \otimes_R F$ is injective, and if $x^2 z = 0$ then
+\[
+  (\mu \otimes_R \id_F)(1 \otimes_R z) = x^2 \otimes_R z = 1 \otimes_R (x^2 z) = 0.
+\]
+Hence $1 \otimes_R z = 0$ in $(R/K) \otimes_R F$, so $z \in x F$ by~(i) applied to $t = x$.
+\end{proof}
+
+For transporting flatness along the isomorphism $\theta : R/I \xrightarrow{\sim} S$ and across universe lifts, we also note two standard closure properties verified directly from the ideal criterion in the formalization: restriction of scalars along any ring isomorphism preserves flatness (\leandecl{flat\_\allowbreak{}compHom\_\allowbreak{}of\_\allowbreak{}ringEquiv}{718}), and the direct sum $M \oplus M'$ of two flat $A$-modules is flat over $A$ (\leandecl{flat\_\allowbreak{}prod}{820}).
+
+\section{Proof of the Sharp Truncated-Polynomial Lifting Criterion}\label{sec:criterion}
+
+We now prove Theorem~\ref{thm:criterion} in full generality. Keep the notation $R = \TruncCubic(A)$, $I = (x^2)$, $S = \DualRing(A)$, $\theta : R/I \xrightarrow{\sim} S$ from~\eqref{eq:quot-dual}, and an exact sequence~\eqref{eq:four-term} with $P_0$ projective over $A$ and $M_0$, $M_1 = P_1/\im(i_0)$, and $M_2$ flat over $A$. Note that the four-term exactness splits into injectivity of $i_0$, exactness of $(i_0, d_1)$ at $P_1$, exactness of $(d_1, \varepsilon)$ at $P_0$, and surjectivity of $\varepsilon$. On $N = M_0 \oplus P_1 \oplus P_0 \oplus M_2$, the $A$-linear operator $D$ of~\eqref{eq:diff} (\leandecl{syzygyDiff}{641}) satisfies
+\[
+  D^2(m_0, p_1, p_0, m_2) = \bigl(0,\, 0,\, d_1(i_0(m_0)),\, \varepsilon(d_1(p_1))\bigr) = 0
+\]
+by exactness at $P_1$ and $P_0$ (\leandecl{syzygyDiff\_\allowbreak{}sq\_\allowbreak{}zero}{647}), so $N$ carries the $S$-module structure of Lemma~\ref{lem:dual-flat} and, by restriction of scalars along $\theta$, the corresponding $(R/I)$-module structure (\leandecl{syzygyQuotModule}{710}) in which $\bar{x} = x + I$ acts by~$D$. (Notice that the definition of $N$ and the necessity half of~(ii) below require only exactness at $P_1$ and $P_0$, without even using injectivity of $i_0$ or surjectivity of $\varepsilon$.)
+
+\begin{proof}[Proof of Theorem~\ref{thm:criterion}\textup{(i)}]
+Let $n = (m_0, p_1, p_0, m_2) \in \ker(D)$, so $i_0(m_0) = 0$, $d_1(p_1) = 0$, and $\varepsilon(p_0) = 0$. Injectivity of $i_0$ gives $m_0 = 0$; exactness at $P_1$ gives $a \in M_0$ with $i_0(a) = p_1$; exactness at $P_0$ gives $b \in P_1$ with $d_1(b) = p_0$; and surjectivity of $\varepsilon$ gives $c \in P_0$ with $\varepsilon(c) = m_2$. Hence $n = D(a, b, c, 0) \in \im(D)$ (\leandecl{syzygyDiff\_\allowbreak{}exact}{655}).
+
+Next define the $A$-linear map
+\[
+  \varphi : N \longrightarrow M_0 \oplus (P_1/\im(i_0)) \oplus M_2,
+  \qquad
+  \varphi(m_0, p_1, p_0, m_2) := \bigl(m_0,\, p_1 + \im(i_0),\, \varepsilon(p_0)\bigr).
+\]
+Because $\varepsilon$ is surjective, $\varphi$ is surjective. Its kernel consists of all $(m_0, p_1, p_0, m_2)$ with $m_0 = 0$, $p_1 \in \im(i_0)$, and $p_0 \in \ker(\varepsilon) = \im(d_1)$; using surjectivity of $\varepsilon$ on the fourth coordinate $m_2$, this kernel equals $\im(D)$. Thus $\varphi$ induces an $A$-linear isomorphism $N/\im(D) \xrightarrow{\sim} M_0 \oplus M_1 \oplus M_2$ (\leandecl{syzygyDiffQuotEquiv}{671}). Since $M_0$, $M_1$, and $M_2$ are $A$-flat, so is $N/\im(D)$, and therefore $N$ is flat over $S$ by Lemma~\ref{lem:dual-flat}, hence flat over $R/I$ via~$\theta$ (\leandecl{syzygyQuotModule\_\allowbreak{}flat}{857}).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:criterion}\textup{(ii)}, necessity]
+Suppose $F$ is a flat $R$-module (in any Grothendieck universe) and $e : (R/I) \otimes_R F \xrightarrow{\sim} N$ is an $(R/I)$-linear isomorphism. Endow $F$ with its underlying $A$-module structure via $a \mapsto (a, 0, 0) \in R$, and define
+\[
+  q : F \longrightarrow N, \qquad q(z) := e(1 \otimes_R z).
+\]
+Then $q$ is $A$-linear and satisfies the following three properties:
+\begin{enumerate}[label=\textup{(\arabic*)},nosep]
+  \item \emph{Surjectivity:} every element $t \in (R/I) \otimes_R F$ is a finite sum of pure tensors $(r_j + I) \otimes_R z_j = 1 \otimes_R (r_j z_j)$, hence equals $1 \otimes_R z$ for a single $z \in F$; given $n \in N$, writing $e^{-1}(n) = 1 \otimes_R z$ yields $q(z) = n$.
+  \item \emph{Intertwining:} for every $z \in F$, $q(x z) = e(1 \otimes_R (x z)) = e(\bar{x} \otimes_R z) = \bar{x} \cdot e(1 \otimes_R z) = D(q(z))$.
+  \item \emph{Exact kernel:} since $e$ is injective and $I = R \cdot x^2$, Lemma~\ref{lem:x2-ker}(i) gives $\ker(q) = x^2 F$.
+\end{enumerate}
+
+We build two auxiliary $A$-linear maps from $q$:
+\begin{itemize}[leftmargin=1.8em,nosep]
+  \item \emph{The lifted operator $\bar{T} : N \to F$.} For each $n \in N$, choose $z \in F$ with $q(z) = n$ and set $\bar{T}(n) := x z$. If $z_1, z_2 \in F$ satisfy $q(z_1) = q(z_2)$, then $z_1 - z_2 \in \ker(q) = x^2 F$, so $z_1 - z_2 = x^2 y$ for some $y \in F$ and hence $x z_1 - x z_2 = x^3 y = 0$. Therefore $\bar{T}$ is independent of the choice of lift, satisfies $\bar{T}(q(z)) = x z$ for all $z \in F$, is $A$-linear (since $q(z_1 + z_2) = q(z_1) + q(z_2)$ and $q(a z) = a q(z)$), and satisfies $q(\bar{T}(n)) = q(x z) = D(n)$ for all $n \in N$.
+  \item \emph{The first-coordinate extraction $\pr_0 : \ker(q) \to M_0$.} For each $v \in \ker(q) = x^2 F$, choose $y \in F$ with $x^2 y = v$ and set $\pr_0(v) := (q(y))_0 \in M_0$, where $(-)_{0} : N \to M_0$ denotes the projection onto the first summand. If $y_1, y_2 \in F$ satisfy $x^2 y_1 = x^2 y_2$, then $x^2(y_1 - y_2) = 0$; since $F$ is flat over $R$, Lemma~\ref{lem:x2-ker}(ii) yields $u \in F$ with $y_1 - y_2 = x u$. Then
+  \[
+    q(y_1) - q(y_2) = q(x u) = D(q(u)) = \bigl(0,\, i_0((q(u))_0),\, d_1((q(u))_1),\, \varepsilon((q(u))_2)\bigr),
+  \]
+  whose first coordinate vanishes, so $(q(y_1))_0 = (q(y_2))_0$. Thus $\pr_0$ is independent of the choice of $y$, satisfies $\pr_0(x^2 y) = (q(y))_0$ for all $y \in F$, and is $A$-linear.
+\end{itemize}
+
+Now let $e_1 : P_1 \to N$, $p_1 \mapsto (0, p_1, 0, 0)$, and $e_0 : P_0 \to N$, $p_0 \mapsto (0, 0, p_0, 0)$, be the canonical coordinate inclusions. Since $P_0$ is projective over $A$ and $q : F \to N$ is a surjective $A$-linear map, there exists an $A$-linear lift $\tilde{e}_0 : P_0 \to F$ with $q \circ \tilde{e}_0 = e_0$. Consider the $A$-linear map
+\[
+  g : P_1 \longrightarrow F, \qquad g(p_1) := \bar{T}(e_1(p_1)) - \tilde{e}_0(d_1(p_1)).
+\]
+For every $p_1 \in P_1$,
+\begin{align*}
+  q(g(p_1)) &= q\bigl(\bar{T}(e_1(p_1))\bigr) - q\bigl(\tilde{e}_0(d_1(p_1))\bigr) \\
+  &= D(0, p_1, 0, 0) - e_0(d_1(p_1)) = (0, 0, d_1(p_1), 0) - (0, 0, d_1(p_1), 0) = 0,
+\end{align*}
+so $g$ takes values in $\ker(q)$, and the composite $r := \pr_0 \circ g : P_1 \to M_0$ is a well-defined $A$-linear map. To verify $r \circ i_0 = \id_{M_0}$, let $m_0 \in M_0$ and choose $z \in F$ with $q(z) = (m_0, 0, 0, 0)$. Then
+\[
+  q(x z) = D(m_0, 0, 0, 0) = \bigl(0, i_0(m_0), 0, 0\bigr) = e_1(i_0(m_0)),
+\]
+whence $\bar{T}(e_1(i_0(m_0))) = \bar{T}(q(x z)) = x(x z) = x^2 z$. Since $d_1(i_0(m_0)) = 0$, we obtain $g(i_0(m_0)) = x^2 z - \tilde{e}_0(0) = x^2 z$, and therefore
+\[
+  r(i_0(m_0)) = \pr_0(x^2 z) = (q(z))_0 = m_0,
+\]
+completing the proof of necessity (\leandecl{retraction\_\allowbreak{}of\_\allowbreak{}flat\_\allowbreak{}lift}{880}).
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:criterion}\textup{(ii)}, sufficiency, and \textup{(iii)}]
+Suppose conversely that $r : P_1 \to M_0$ is an $A$-linear map with $r \circ i_0 = \id_{M_0}$. Set $K_1 := \ker(r) \subseteq P_1$ and $i_1 := d_1|_{K_1} : K_1 \to P_0$. Every $p_1 \in P_1$ decomposes uniquely as $p_1 = i_0(r(p_1)) + (p_1 - i_0(r(p_1)))$ with $p_1 - i_0(r(p_1)) \in K_1$, so the composite $K_1 \hookrightarrow P_1 \twoheadrightarrow P_1/\im(i_0) = M_1$ is an $A$-linear isomorphism; in particular, $K_1$ is flat over $A$. Moreover, $i_1$ is injective (if $k_1 \in K_1$ and $d_1(k_1) = 0$, then $k_1 = i_0(a)$ for some $a \in M_0$, and $a = r(i_0(a)) = r(k_1) = 0$, so $k_1 = 0$), and $\ker(\varepsilon) = \im(i_1)$ (if $\varepsilon(p_0) = 0$, then $p_0 = d_1(p_1) = d_1(p_1 - i_0(r(p_1))) = i_1(k_1)$ with $k_1 = p_1 - i_0(r(p_1)) \in K_1$, while $\varepsilon(i_1(k_1)) = \varepsilon(d_1(k_1)) = 0$).
+
+Form the $A$-module
+\[
+  F := (M_0 \oplus M_0 \oplus M_0) \oplus (K_1 \oplus P_0 \oplus P_0 \oplus M_2)
+\]
+and equip it with the $A$-linear endomorphism
+\[
+  T\bigl((a, b, c),\, (k_1, p_0, q_0, m_2)\bigr) := \bigl((0, a, b),\, (0, i_1(k_1), p_0, \varepsilon(q_0))\bigr).
+\]
+Then
+\[
+  T^2\bigl((a, b, c),\, (k_1, p_0, q_0, m_2)\bigr) = \bigl((0, 0, a),\, (0, 0, i_1(k_1), \varepsilon(p_0))\bigr)
+\]
+and $T^3 = 0$ because $\varepsilon \circ i_1 = 0$. We verify the hypotheses of Lemma~\ref{lem:cubic-flat}:
+\begin{itemize}[leftmargin=1.8em,nosep]
+  \item If $T((a, b, c), (k_1, p_0, q_0, m_2)) = 0$, then $a = b = 0$, $k_1 = 0$ (as $i_1$ is injective), $p_0 = 0$, and $q_0 = i_1(k_1')$ for some $k_1' \in K_1$; choosing $p_0' \in P_0$ with $\varepsilon(p_0') = m_2$ gives $((a, b, c), (k_1, p_0, q_0, m_2)) = T^2((c, 0, 0), (k_1', p_0', 0, 0)) \in \im(T^2)$.
+  \item If $T^2((a, b, c), (k_1, p_0, q_0, m_2)) = 0$, then $a = 0$, $k_1 = 0$ (as $i_1$ is injective), and $p_0 = i_1(k_1')$ for some $k_1' \in K_1$; choosing $q_0' \in P_0$ with $\varepsilon(q_0') = m_2$ gives $((a, b, c), (k_1, p_0, q_0, m_2)) = T((b, c, 0), (k_1', q_0, q_0', 0)) \in \im(T)$.
+  \item The surjective $A$-linear map $F \to M_0 \oplus K_1 \oplus M_2$, $((a, b, c), (k_1, p_0, q_0, m_2)) \mapsto (a, k_1, \varepsilon(q_0))$, has kernel $\im(T)$, giving $F/\im(T) \cong M_0 \oplus K_1 \oplus M_2$, which is flat over $A$.
+\end{itemize}
+By Lemma~\ref{lem:cubic-flat}, $F$ is a flat $R$-module (sitting in the same universe as $N$). Now define
+\[
+  \psi : F \longrightarrow N, \qquad \psi\bigl((a, b, c),\, (k_1, p_0, q_0, m_2)\bigr) := \bigl(a,\, i_0(b) + k_1,\, p_0,\, \varepsilon(q_0)\bigr).
+\]
+Then $\psi$ is $A$-linear and intertwines $T$ with $D$:
+\[
+  \psi\bigl(T((a, b, c), (k_1, p_0, q_0, m_2))\bigr) = \bigl(0,\, i_0(a),\, i_1(k_1),\, \varepsilon(p_0)\bigr) = D\bigl(\psi((a, b, c), (k_1, p_0, q_0, m_2))\bigr),
+\]
+using $d_1(i_0(b) + k_1) = 0 + d_1(k_1) = i_1(k_1)$, while $\psi \circ T^2 = D^2 \circ \psi = 0$; thus $\psi(r \cdot z) = (r + I) \cdot \psi(z)$ for all $r \in R$ and $z \in F$. Furthermore, $\psi$ is surjective (given $(m_0, p_1, q_0, m_2) \in N$ with $m_2 = \varepsilon(q_0')$, take $((m_0, r(p_1), 0), (p_1 - i_0(r(p_1)), q_0, q_0', 0))$) and has kernel $\im(T^2) = x^2 F$ (if $\psi((a, b, c), (k_1, p_0, q_0, m_2)) = 0$, then $a = 0$, applying $r$ to $i_0(b) + k_1 = 0$ yields $b = 0$ and hence $k_1 = 0$, $p_0 = 0$, and $q_0 = i_1(k_1')$, $m_2 = \varepsilon(p_0')$, giving $x^2 \cdot ((c, 0, 0), (k_1', p_0', 0, 0))$). Consequently, the induced $(R/I)$-linear map $(R/I) \otimes_R F \to N$, $\bar{r} \otimes_R z \mapsto \bar{r} \cdot \psi(z)$, is surjective and (by Lemma~\ref{lem:x2-ker}(i), since every element of $(R/I) \otimes_R F$ has the form $1 \otimes_R z$) injective, yielding a flat lift of $N$ to $R$ (\leandecl{exists\_\allowbreak{}flat\_\allowbreak{}lift\_\allowbreak{}of\_\allowbreak{}retraction}{1390}, \leandecl{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}retraction}{1605}).
+
+Finally, assume $P_1$ is projective over $A$. If $r : P_1 \to M_0$ satisfies $r \circ i_0 = \id_{M_0}$, then $\id_{P_1} - i_0 \circ r : P_1 \to P_1$ kills $\im(i_0)$ and therefore descends to an $A$-linear section $\sigma : P_1/\im(i_0) \to P_1$ of the quotient map $\pi : P_1 \twoheadrightarrow P_1/\im(i_0)$, showing that $M_1 = P_1/\im(i_0)$ is a direct summand of the projective module $P_1$ and hence projective (\leandecl{projective\_\allowbreak{}quot\_\allowbreak{}of\_\allowbreak{}retraction}{1052}). Conversely, if $M_1$ is projective, then $\pi : P_1 \twoheadrightarrow M_1$ admits an $A$-linear section $\sigma : M_1 \to P_1$; the map $\id_{P_1} - \sigma \circ \pi$ takes values in $\ker(\pi) = \im(i_0)$ and restricts to the identity on $\im(i_0)$, so composing with $i_0^{-1} : \im(i_0) \xrightarrow{\sim} M_0$ (using injectivity of $i_0$) gives an $A$-linear retraction of $i_0$ (\leandecl{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}projective}{1625}). Since $0 \to M_1 \to P_0 \xrightarrow{\varepsilon} M_2 \to 0$ is exact with $P_0$ projective, $M_1$ is projective if and only if $\pdim_A(M_2) \le 1$.
+\end{proof}
+
+\begin{remark}[Role of the two summands of $F$]
+When $\beta$ splits as $P_1 \cong M_0 \oplus K_1$, the module $N = M_0 \oplus (M_0 \oplus K_1) \oplus P_0 \oplus M_2$ splits as $(R/I)$-modules into the free rank-$1$ block $M_0 \oplus M_0 \cong (R/I) \otimes_A M_0$ (lifted by $M_0^{\oplus 3} \cong R \otimes_A M_0$) and the two-term complex $K_1 \oplus P_0 \oplus M_2$ associated with $\alpha : 0 \to K_1 \xrightarrow{i_1} P_0 \xrightarrow{\varepsilon} M_2 \to 0$ (whose Yoneda square vanishes automatically because the three-graded algebra has degree~$2$ zero, lifted explicitly by $K_1 \oplus P_0 \oplus P_0 \oplus M_2$).
+\end{remark}
+
+\section{The Boolean Counterexample and Proof of Corollary~\ref{cor:main}}\label{sec:boolean}
+
+To obtain a self-contained counterexample in $\mathrm{ZFC}$, we take $A := \prod_{n \in \N} \F_2$ (\leandecl{BoolSeq}{1667}), the product of countably many copies of $\F_2 = \Z/2\Z$ under pointwise operations. Every $a \in A$ satisfies $a^2 = a$ and $a + a = 0$ (\leandecl{boolSeq\_\allowbreak{}mul\_\allowbreak{}self}{1680}, \leandecl{boolSeq\_\allowbreak{}add\_\allowbreak{}self}{1683}). For any subset $E \subseteq \N$, write $\mathbf{1}_E \in A$ for its indicator sequence, equal to $1$ on $E$ and $0$ on $\N \setminus E$ (\leandecl{indSeq}{1687}). Non-projective ideals of infinite products of fields go back to Pierce~\cite{Pie67} and Osofsky~\cite{Oso68}; below we give a direct, self-contained parity-diagonalization argument requiring no cardinal arithmetic beyond countability of~$\N$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:boolean}]
+(i) For any two elements $a, e \in A$, set $u := a + e + a e$. Using $a^2 = a$, $e^2 = e$, and $2 = 0$ in $A$, we have
+\[
+  u a = a^2 + e a + a^2 e = a + 2 a e = a,
+  \qquad
+  u e = a e + e^2 + a e^2 = e + 2 a e = e,
+\]
+so $(a) + (e) = (u)$. By induction on the number of generators, every finitely generated ideal $K \triangleleft A$ is principal, say $K = (e)$ with $e^2 = e$ (\leandecl{boolSeq\_\allowbreak{}fg\_\allowbreak{}ideal\_\allowbreak{}principal}{1702}). Multiplication by $e$ then defines an $A$-linear retraction $\rho : A \to K$, $b \mapsto b e$, satisfying $\rho(\iota_K(c)) = c e = c$ for every $c \in K$ (if $c = r e$, then $c e = r e^2 = r e = c$). Hence for every $A$-module $M$, the map $\iota_K \otimes_A \id_M : K \otimes_A M \to A \otimes_A M$ has left inverse $\rho \otimes_A \id_M$ and is therefore injective. Since a module over a commutative ring is flat if and only if $\iota_K \otimes_A \id_M$ is injective for all \emph{finitely generated} ideals $K \triangleleft A$, every $A$-module is flat (\leandecl{boolSeq\_\allowbreak{}module\_\allowbreak{}flat}{1730}).
+
+(ii) The subset $I_{\fin} = \{a \in A : \{n \in \N : a_n \neq 0\}\text{ is finite}\}$ is an ideal of $A$ (\leandecl{finSuppIdeal}{1749}) and is proper because $1 \notin I_{\fin}$ (\leandecl{finSuppIdeal\_\allowbreak{}ne\_\allowbreak{}top}{1762}), so by Krull's theorem there exists a maximal ideal $J \triangleleft A$ containing $I_{\fin}$. Fix any maximal (hence prime) ideal $J \triangleleft A$ with $I_{\fin} \subseteq J$, and for each $n \in \N$ let $\delta^{(n)} := \mathbf{1}_{\{n\}} \in I_{\fin} \subseteq J$.
+
+Assume for contradiction that $J$ is projective over $A$. Then the surjective $A$-linear presentation
+\[
+  \pi_1 : A^{(J)} \longrightarrow J, \qquad \pi_1\bigl((c_g)_{g \in J}\bigr) := \sum_{g \in J} c_g g,
+\]
+admits an $A$-linear section $\sigma : J \to A^{(J)}$ with $\pi_1 \circ \sigma = \id_J$. For each $a \in J$, write $\sigma(a) = (\sigma(a)_g)_{g \in J}$, so $\supp(\sigma(a)) = \{g \in J : \sigma(a)_g \neq 0\}$ is finite and $\sum_{g \in \supp(\sigma(a))} \sigma(a)_g g = a$ in $A$. For any $a \in J$ and $n \in \N$, the relation $\delta^{(n)} a = a_n \delta^{(n)}$ holds pointwise in $J$ (evaluating to $a_n$ at $n$ and $0$ elsewhere). Applying $\sigma$, taking the $g$-coordinate, and evaluating at $n$ yields
+\begin{equation}\label{eq:coord-local}
+  \bigl(\sigma(a)_g\bigr)_n = \bigl(\delta^{(n)} \sigma(a)_g\bigr)_n = \bigl(\sigma(\delta^{(n)} a)_g\bigr)_n = a_n \bigl(\sigma(\delta^{(n)})_g\bigr)_n
+  \qquad (a, g \in J,\; n \in \N).
+\end{equation}
+For each $g \in J$, define the subset
+\[
+  T_g := \bigl\{n \in \N : (\sigma(\delta^{(n)})_g)_n \neq 0 \text{ and } g_n \neq 0\bigr\} \subseteq \N.
+\]
+It satisfies four elementary properties:
+\begin{enumerate}[label=\textup{(\arabic*)},nosep]
+  \item \emph{Support forcing:} if $a \in J$, $g \in J$, $n \in T_g$, and $a_n \neq 0$, then in $\F_2$ both $a_n = 1$ and $(\sigma(\delta^{(n)})_g)_n = 1$, so $(\sigma(a)_g)_n = 1 \neq 0$ by~\eqref{eq:coord-local}, whence $g \in \supp(\sigma(a))$.
+  \item \emph{Point-finite covering of $\N$:} for each $n \in \N$, evaluating $\pi_1(\sigma(\delta^{(n)})) = \delta^{(n)}$ at $n$ gives
+  \[
+    \sum_{g \in \supp(\sigma(\delta^{(n)}))} \bigl(\sigma(\delta^{(n)})_g\bigr)_n g_n = 1 \neq 0,
+  \]
+  so there exists $g \in J$ with $n \in T_g$; conversely, $\{g \in J : n \in T_g\} \subseteq \supp(\sigma(\delta^{(n)}))$ is finite.
+  \item \emph{Membership of indicators:} for every $g \in J$, $\mathbf{1}_{T_g} = \mathbf{1}_{T_g} \cdot g$ pointwise (since $n \in T_g$ implies $g_n = 1$ in $\F_2$), so $\mathbf{1}_{T_g} \in J$. Because $\mathbf{1}_{U \cup V} = \mathbf{1}_U + \mathbf{1}_V + \mathbf{1}_U \mathbf{1}_V$ in $A$, the indicator $\mathbf{1}_{\bigcup_{g \in \mathcal{F}} T_g}$ belongs to $J$ for every finite subset $\mathcal{F} \subseteq J$.
+  \item \emph{Infinitely many nonempty fibers:} the set $G_0 := \{g \in J : T_g \neq \emptyset\}$ is infinite, for if $G_0$ were finite then $\bigcup_{g \in G_0} T_g = \N$ by~(2), giving $1 = \mathbf{1}_\N \in J$ by~(3) and contradicting $J \neq A$.
+\end{enumerate}
+
+We construct a sequence $(g_k, n_k)_{k \in \N}$ in $J \times \N$ by recursion on $k$: given $(g_j, n_j)$ for $j < k$, the set
+\[
+  \mathcal{B}_k := \{g_j : j < k\} \cup \bigcup_{j < k} \{g \in J : n_j \in T_g\} \subseteq J
+\]
+is finite by~(2), so by~(4) we may choose $g_k \in G_0 \setminus \mathcal{B}_k$ and then pick $n_k \in T_{g_k}$. By construction, for every $j < k$ we have $g_k \neq g_j$ and $n_k \neq n_j$ (since $n_k \in T_{g_k}$ whereas $n_j \notin T_{g_k}$), so both $k \mapsto g_k$ and $k \mapsto n_k$ are injective.
+
+Partition $\{n_k : k \in \N\}$ into its even-indexed and odd-indexed subsets
+\[
+  E_0 := \{n_{2k} : k \in \N\}, \qquad E_1 := \{n_{2k+1} : k \in \N\}.
+\]
+Injectivity of $k \mapsto n_k$ implies $E_0 \cap E_1 = \emptyset$, so $\mathbf{1}_{E_0} \cdot \mathbf{1}_{E_1} = 0 \in J$. Because $J$ is prime, either $\mathbf{1}_{E_0} \in J$ or $\mathbf{1}_{E_1} \in J$. If $a := \mathbf{1}_{E_0} \in J$, then for every $k \in \N$ we have $n_{2k} \in T_{g_{2k}}$ and $a_{n_{2k}} = 1 \neq 0$, so $g_{2k} \in \supp(\sigma(a))$ by~(1); since the elements $\{g_{2k} : k \in \N\}$ are pairwise distinct, this contradicts the finiteness of $\supp(\sigma(a))$. The case $\mathbf{1}_{E_1} \in J$ yields the identical contradiction using $\{g_{2k+1} : k \in \N\}$. Hence $J$ is not projective over $A$ (\leandecl{not\_\allowbreak{}projective\_\allowbreak{}of\_\allowbreak{}finSupp\_\allowbreak{}le\_\allowbreak{}maximal}{1775}).
+
+(iii) Consider the canonical four-term exact sequence (\leandecl{idealPres}{1981}, \leandecl{idealPres\_\allowbreak{}surjective}{1984}, \leandecl{exists\_\allowbreak{}two\_\allowbreak{}step\_\allowbreak{}resolution\_\allowbreak{}of\_\allowbreak{}nonproj\_\allowbreak{}ideal}{2003})
+\[
+  0 \longrightarrow M_0 \xrightarrow{\;i_0\;} A^{(J)} \xrightarrow{\;\iota_J \circ \pi_1\;} A \xrightarrow{\;\varepsilon\;} A/J \longrightarrow 0,
+\]
+where $M_0 = \ker(\pi_1)$ and $i_0$ is its inclusion. Both $P_0 = A$ and $P_1 = A^{(J)}$ are free, hence projective over $A$; the modules $M_0$, $P_1/\im(i_0) \cong J$, and $M_2 = A/J$ are all flat over $A$ by~(i); and $P_1/\im(i_0) \cong J$ is not projective over $A$ by~(ii) (\leandecl{idealPres\_\allowbreak{}ker\_\allowbreak{}not\_\allowbreak{}proj\_\allowbreak{}quot}{1990}). Applying Theorem~\ref{thm:criterion}(i) and~(iii) gives that $N = M_0 \oplus A^{(J)} \oplus A \oplus (A/J)$ is flat over $R/I$, while for every flat $R$-module $F$ in any Grothendieck universe there exists no $(R/I)$-linear isomorphism $(R/I) \otimes_R F \xrightarrow{\sim} N$ (\leandecl{exists\_\allowbreak{}counterexample\_\allowbreak{}of\_\allowbreak{}nonproj\_\allowbreak{}ideal}{2034}, \leandecl{exists\_\allowbreak{}counterexample\_\allowbreak{}small}{2055}).
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:main}]
+Let $(R_0, I_0, N_0)$ in $\mathrm{Type}\;0$ be the counterexample of Theorem~\ref{thm:boolean}(iii), ruling out flat lifts in $\mathrm{Type}\,(\max(u, v))$. For arbitrary universe levels $u, v$, take $R := \mathrm{ULift}_u(R_0)$ with ring isomorphism $e_R : R \xrightarrow{\sim} R_0$ (\leandecl{uliftRingEquiv}{2069}), $I := e_R^{-1}(I_0)$ with induced isomorphism $e_Q : R/I \xrightarrow{\sim} R_0/I_0$, and $N := \mathrm{ULift}_v(N_0)$ with the $(R/I)$-module structure pulled back from $R_0/I_0$ along $e_Q$ (\leandecl{uliftModuleInst}{2079}, \leandecl{uliftLinearEquiv}{2090}). Then $N$ is flat over $R/I$. If $F : \mathrm{Type}\,(\max(u, v))$ were a flat $R$-module with an $(R/I)$-linear isomorphism $(R/I) \otimes_R F \xrightarrow{\sim} N$, restricting scalars of $F$ along $e_R^{-1} : R_0 \xrightarrow{\sim} R$ would make $F$ a flat $R_0$-module with $(R_0/I_0) \otimes_{R_0} F \cong (R/I) \otimes_R F \cong N \cong N_0$ as $(R_0/I_0)$-modules, contradicting Theorem~\ref{thm:boolean}(iii) (\leandecl{mathoverflow\_\allowbreak{}289825}{2104}).
+\end{proof}
+
+\begin{remark}[Cardinality]
+In Theorem~\ref{thm:boolean}, $|A| = |R| = |R/I| = 2^{\aleph_0}$ and $|J| = 2^{\aleph_0}$, so $|N| = 2^{\aleph_0}$. Under the Continuum Hypothesis, the minimal number of relations needed to present a non-liftable flat module over a square-zero extension is $\aleph_1 = 2^{\aleph_0}$, matching the positive lifting theorem for all countably presented flat modules~\cite{Fre18,Gob70,Jen72}.
+\end{remark}
+
+\section{General Consequences: Noetherian Rings and Flat Contramodules}\label{sec:corollaries}
+
+Because Theorem~\ref{thm:criterion} holds over an arbitrary commutative ring $A$, it converts \emph{every} flat $A$-module of projective dimension at least~$2$ into a non-liftable flat $A[x]/(x^2)$-module over $A[x]/(x^3)$.
+
+\begin{corollary}[Non-lifting from flat modules of $\pdim \ge 2$]\label{cor:general}
+Let $A$ be a commutative ring admitting a flat $A$-module $M_2$ with $\pdim_A(M_2) \ge 2$. Then there exists a flat module $N$ over $A[x]/(x^2)$ that admits no flat lift to $A[x]/(x^3)$ \textup{(}and hence no flat lift to $A[x]/(x^m)$ for any $m \ge 3$, nor to $A[x]$ or $A[[x]]$\textup{)}.
+\end{corollary}
+
+\begin{proof}
+Choose surjective $A$-linear maps $\varepsilon : P_0 \twoheadrightarrow M_2$ and $\pi_1 : P_1 \twoheadrightarrow M_1 := \ker(\varepsilon)$ with $P_0, P_1$ free over $A$, set $M_0 := \ker(\pi_1)$ with inclusion $i_0 : M_0 \hookrightarrow P_1$, and let $d_1 : P_1 \to P_0$ be $\pi_1$ composed with $M_1 \hookrightarrow P_0$. Since $P_0, P_1$ are free (hence flat) and $M_2$ is flat, the long exact $\Tor^A$ sequences of $0 \to M_1 \to P_0 \to M_2 \to 0$ and $0 \to M_0 \to P_1 \to M_1 \to 0$ show that $M_1$ and $M_0$ are flat over $A$. Since $\pdim_A(M_2) \ge 2$, the first syzygy $M_1 \cong P_1/\im(i_0)$ is not projective over $A$. By Theorem~\ref{thm:criterion}(i) and~(iii), $N = M_0 \oplus P_1 \oplus P_0 \oplus M_2$ is flat over $A[x]/(x^2)$ and admits no flat lift to $A[x]/(x^3)$. For any commutative ring map $B \to A[x]/(x^3)$ (such as $A[x]/(x^m) \to A[x]/(x^3)$ for $m \ge 3$, $A[x] \to A[x]/(x^3)$, or $A[[x]] \to A[x]/(x^3)$), base change sends any flat $B$-lift of $N$ to a flat $A[x]/(x^3)$-lift of $N$, so no flat $B$-lift exists either.
+\end{proof}
+
+\begin{corollary}[Minimal-dimension Noetherian counterexample]\label{cor:noetherian}
+Let $k$ be any uncountable field, and set $R := k[y, z, x]/(x^3)$ and $I := (x^2) \triangleleft R$, so that $R$ is a commutative Noetherian localizable algebra \textup{(}and $R/I \cong k[y, z, x]/(x^2)$ is Noetherian of Krull dimension~$2$\textup{)}. Then there exists a flat $(R/I)$-module $N$ admitting no flat lift to $R$ \textup{(}and no flat lift to the regular Noetherian polynomial ring $k[y, z, x]$ modulo $(x^2)$\textup{)}. The Krull dimension $d = 2$ of $R/I$ is smallest possible among all Noetherian rings and nilpotent ideals.
+\end{corollary}
+
+\begin{proof}
+Set $A := k[y, z]$ and let $M_2 := k(y, z)$ be its fraction field, which is a localization of $A$ and hence flat over $A$. Since $k$ is uncountable, $\pdim_A(k(y, z)) = 2$ by Osofsky~\cite{Oso70} (indeed, the partial-fraction decomposition over the uncountably many irreducible polynomials in $k[y, z]$ precludes $\pdim_A(k(y, z)) \le 1$; one may equally localize at the maximal ideal $(y, z)$ to make $R$ and $R/I$ Noetherian local of Krull dimension~$2$). Corollary~\ref{cor:general} yields a flat module $N$ over $R/I \cong A[x]/(x^2)$ with no flat lift to $R \cong A[x]/(x^3)$ or to $A[x] = k[y, z, x]$. Conversely, if $R/I$ is any commutative Noetherian ring of Krull dimension $d \le 1$, then by the theorem of Raynaud and Gruson~\cite[Seconde partie, Th\'eor\`eme~3.2.6]{RG71} and Jensen~\cite[Corollaire~5.10]{Jen72}, every flat $(R/I)$-module $N$ satisfies $\pdim_{R/I}(N) \le 1$, so $\Ext^2_{R/I}(N, -) = 0$ and the deformation obstruction~\eqref{eq:obs} vanishes inductively across every nilpotent ideal~$I$.
+\end{proof}
+
+\begin{corollary}[Adically complete flat modules and flat contramodules]\label{cor:contra}
+Let $A$ be any commutative ring admitting a flat $A$-module of projective dimension at least~$2$ \textup{(}for instance $A = \prod_{n \in \N} \F_2$, or $A = k[y, z]$ with $k$ uncountable\textup{)}, and equip the formal power series ring $\mathfrak{R} := A[[x]]$ with the principal ideal $\mathfrak{m} := (x)$. Then reduction modulo $x^2$ from either
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+  \item the class of $x$-adically complete flat $A[[x]]$-modules \textup{(}in the sense of Enochs~\cite{Eno95} and Yekutieli~\cite{Yek18}\textup{)}, or
+  \item the category of flat $x$-adically separated and complete $A[[x]]$-contramodules \textup{(}in the sense of Positselski~\cite{Pos21} and Bazzoni--Positselski--\v{S}\v{t}ov\'{\i}\v{c}ek~\cite{BPS22}\textup{)},
+\end{enumerate}
+to the category of flat $A[x]/(x^2)$-modules is not essentially surjective.
+\end{corollary}
+
+\begin{proof}
+By definition~\cite[\S\S6--7]{Pos21},~\cite[\S2]{BPS22}, a flat $\mathfrak{m}$-contramodule $\mathfrak{F}$ over $\mathfrak{R} = A[[x]]$ reduces modulo $\mathfrak{m}^m = (x^m)$ to a flat module $\mathfrak{F}/x^m \mathfrak{F}$ over $A[x]/(x^m)$ for every $m \ge 1$, compatibly with $(\mathfrak{F}/x^3\mathfrak{F}) \otimes_{A[x]/(x^3)} A[x]/(x^2) \cong \mathfrak{F}/x^2\mathfrak{F}$ (and the same holds for any flat $A[[x]]$-module). By Corollary~\ref{cor:general}, the flat $A[x]/(x^2)$-module $N$ cannot occur as $\mathfrak{F}/x^2\mathfrak{F}$ because it admits no flat lift even to $A[x]/(x^3)$. (By contrast, reduction modulo $x$ to flat $A$-modules is always split essentially surjective via $M \mapsto \varprojlim_m (M \otimes_A A[x]/(x^m))$.)
+\end{proof}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+Theorem~\ref{thm:criterion}, Theorem~\ref{thm:boolean}, and Corollary~\ref{cor:main} are formalized end-to-end in Lean~4 (\texttt{leanprover/\allowbreak{}lean4:\allowbreak{}v4.35.0-rc2}) in the self-contained 2,244-line file \texttt{Mathoverflow289825.lean}, importing only seven minimal Mathlib modules:
+\begin{quote}\small\raggedright
+\texttt{Algebra.Field.ZMod}, \texttt{Algebra.Module.Projective}, \texttt{Data.Set.Finite.Basic}, \texttt{RingTheory.Flat.Tensor}, \texttt{RingTheory.\allowbreak{}Ideal.\allowbreak{}Quotient.\allowbreak{}Operations}, \texttt{Tactic.FinCases}, \texttt{Tactic.Ring}.
+\end{quote}
+Table~\ref{tab:alignment} records the exact correspondence between the mathematical results in Sections~\ref{sec:intro}--\ref{sec:boolean} and declarations in \texttt{Mathoverflow289825.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Alignment between paper statements and declarations in \texttt{Mathoverflow289825.lean}.}\label{tab:alignment}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.49\textwidth}r@{}}
+\toprule
+\textbf{Paper reference} & \textbf{Lean declaration (\texttt{Mathoverflow289825.*})} & \textbf{Lines} \\
+\midrule
+Definition~\ref{def:lift} & \texttt{HasFlatLift} & 62--65 \\
+Dual numbers and Lemma~\ref{lem:dual-flat} & \texttt{DualRing}, \texttt{DualRing.mkModule}, \texttt{DualRing.augTensor\_injective}, \texttt{DualRing.flat\_mkModule} & 71--399 \\
+Cubic truncation and Equation~\eqref{eq:quot-dual} & \texttt{TruncCubic}, \texttt{TruncCubic.genX}, \texttt{TruncCubic.genX2}, \texttt{TruncCubic.sqIdeal}, \texttt{TruncCubic.toDual}, \texttt{TruncCubic.quotEquivDual} & 405--556 \\
+Lemma~\ref{lem:x2-ker} & \texttt{TruncCubic.\allowbreak{}one\_\allowbreak{}tmul\_\allowbreak{}quot\_\allowbreak{}eq\_\allowbreak{}zero\_\allowbreak{}iff}, \texttt{TruncCubic.\allowbreak{}exists\_\allowbreak{}genX\_\allowbreak{}smul\_\allowbreak{}of\_\allowbreak{}genX2\_\allowbreak{}smul\_\allowbreak{}eq\_\allowbreak{}zero} & 558--627 \\
+Theorem~\ref{thm:criterion}(i) & \texttt{syzygyDiff}, \texttt{syzygyDiff\_sq\_zero}, \texttt{syzygyDiff\_exact}, \texttt{syzygyDiffQuotEquiv}, \texttt{syzygyQuotModule}, \texttt{flat\_compHom\_of\_ringEquiv}, \texttt{flat\_prod}, \texttt{syzygyQuotModule\_flat} & 641--878 \\
+Theorem~\ref{thm:criterion}(ii), necessity & \texttt{retraction\_of\_flat\_lift}, \texttt{projective\_quot\_of\_retraction}, \texttt{not\_exists\_flat\_lift\_of\_syzygy} & 880--1088 \\
+Lemma~\ref{lem:cubic-flat} & \texttt{TruncCubic.mkModule}, \texttt{cubicAugTensor\_injective}, \texttt{TruncCubic.flat\_mkModule} & 1090--1388 \\
+Theorem~\ref{thm:criterion}(ii)--(iii), equivalence & \texttt{exists\_flat\_lift\_of\_retraction}, \texttt{hasFlatLift\_syzygy\_iff\_retraction}, \texttt{hasFlatLift\_syzygy\_iff\_projective} & 1390--1662 \\
+Theorem~\ref{thm:boolean}(i) & \texttt{BoolSeq}, \texttt{indSeq}, \texttt{boolSeq\_fg\_ideal\_principal}, \texttt{boolSeq\_module\_flat} & 1667--1747 \\
+Theorem~\ref{thm:boolean}(ii) & \texttt{finSuppIdeal}, \texttt{finSuppIdeal\_ne\_top}, \texttt{not\_projective\_of\_finSupp\_le\_maximal} & 1749--1979 \\
+Theorem~\ref{thm:boolean}(iii) & \texttt{idealPres}, \texttt{exists\_two\_step\_resolution\_of\_nonproj\_ideal}, \texttt{exists\_counterexample\_of\_nonproj\_ideal}, \texttt{exists\_counterexample\_small} & 1981--2064 \\
+Corollary~\ref{cor:main} & \texttt{uliftRingEquiv}, \texttt{uliftModuleInst}, \texttt{uliftLinearEquiv}, \texttt{mathoverflow\_289825} & 2069--2216 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The module contains zero \texttt{sorry}, zero \texttt{decide} or \texttt{native\_decide} tactics, zero \texttt{maxHeartbeats} overrides, and zero custom axioms, and compiles cleanly with both \texttt{warningAsError} and the Mathlib standard linter set enabled. Both the \texttt{\#print axioms} checks (lines~2218--2244) and independent kernel verification via \texttt{comparator} against the pure-Mathlib 39-line specification \texttt{Challenge.lean} confirm that \texttt{mathoverflow\_\allowbreak{}289825}, \texttt{exists\_\allowbreak{}counterexample\_\allowbreak{}small}, \texttt{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}retraction}, and \texttt{hasFlatLift\_\allowbreak{}syzygy\_\allowbreak{}iff\_\allowbreak{}projective} depend strictly on the three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+
+\section*{Acknowledgements}
+We thank \texttt{Fred.Fred} for posing MathOverflow question~289825 (and the participants in the comments, including Jeremy Rickard, Mohan, and Mahdi Majidi-Zolbanin, for helpful context), as well as the Mathlib community for maintaining the Lean~4 algebra libraries on which the formalization builds.
+
+\begin{thebibliography}{17}
+
+\bibitem{ADS93}
+M.~Auslander, S.~Ding, and \O.~Solberg, \emph{Liftings and weak liftings of modules}, J. Algebra \textbf{156} (1993), no.~2, 273--317.
+
+\bibitem{BPS22}
+S.~Bazzoni, L.~Positselski, and J.~\v{S}\v{t}ov\'{\i}\v{c}ek, \emph{Projective covers of flat contramodules}, Int. Math. Res. Not. IMRN \textbf{2022} (2022), no.~24, 19527--19564.
+
+\bibitem{Eno95}
+E.~E. Enochs, \emph{Complete flat modules}, Comm. Algebra \textbf{23} (1995), no.~13, 4821--4831.
+
+\bibitem{Fre18}
+\texttt{Fred.Fred}, \emph{Lifting flat modules over ring quotients}, MathOverflow question~289825 (January~2018), \url{https://mathoverflow.net/questions/289825}.
+
+\bibitem{Gob70}
+R.~Goblot, \emph{Sur les d\'eriv\'es de certaines limites projectives. Applications aux modules}, Bull. Sci. Math.~(2) \textbf{94} (1970), 251--255.
+
+\bibitem{Gov65}
+V.~E. Govorov, \emph{On flat modules}, Sibirsk. Mat. Zh. \textbf{6} (1965), 300--304.
+
+\bibitem{Ill71}
+L.~Illusie, \emph{Complexe cotangent et d\'eformations.~I}, Lecture Notes in Mathematics, vol.~239, Springer-Verlag, Berlin--New York, 1971.
+
+\bibitem{Jen72}
+C.~U. Jensen, \emph{Les foncteurs d\'eriv\'es de $\varprojlim$ et leurs applications en th\'eorie des modules}, Lecture Notes in Mathematics, vol.~254, Springer-Verlag, Berlin--New York, 1972.
+
+\bibitem{Laz69}
+D.~Lazard, \emph{Autour de la platitude}, Bull. Soc. Math. France \textbf{97} (1969), 81--128.
+
+\bibitem{Lie06}
+M.~Lieblich, \emph{Moduli of complexes on a proper morphism}, J. Algebraic Geom. \textbf{15} (2006), no.~1, 175--206.
+
+\bibitem{Low05}
+W.~Lowen, \emph{Obstruction theory for objects in abelian and derived categories}, Comm. Algebra \textbf{33} (2005), no.~9, 3195--3223.
+
+\bibitem{NSW13}
+S.~Nasseh and S.~Sather-Wagstaff, \emph{Liftings and quasi-liftings of modules}, J. Algebra \textbf{373} (2013), 162--182.
+
+\bibitem{Oso68}
+B.~L. Osofsky, \emph{Endomorphism rings of quasi-injective modules}, Canad. J. Math. \textbf{20} (1968), 895--903.
+
+\bibitem{Oso70}
+B.~L. Osofsky, \emph{Homological dimension and cardinality}, Trans. Amer. Math. Soc. \textbf{151} (1970), 641--649.
+
+\bibitem{Pie67}
+R.~S. Pierce, \emph{Modules over Commutative Regular Rings}, Memoirs of the American Mathematical Society, no.~70, Amer. Math. Soc., Providence, RI, 1967.
+
+\bibitem{Pos21}
+L.~Positselski, \emph{Contramodules}, Confluentes Math. \textbf{13} (2021), no.~2, 93--182.
+
+\bibitem{RG71}
+M.~Raynaud and L.~Gruson, \emph{Crit\`eres de platitude et de projectivit\'e. Techniques de ``platification'' d'un module}, Invent. Math. \textbf{13} (1971), 1--89.
+
+\bibitem{Sta26}
+{The Stacks Project Authors}, \emph{The Stacks Project}, Chapter~91 (\emph{Deformation Theory}), Tag~\texttt{08VW}, \url{https://stacks.math.columbia.edu}, 2026.
+
+\bibitem{Yek18}
+A.~Yekutieli, \emph{Flatness and completion revisited}, Algebr. Represent. Theory \textbf{21} (2018), no.~4, 717--736.
+
+\end{thebibliography}
+
+\end{document}
