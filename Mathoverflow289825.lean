@@ -255,9 +255,9 @@ private lemma augTensor_injective {N : Type v} [AddCommGroup N] [Module A N]
         exact smul_tmul' (ofConst a) x n }
   let bwd : (J ⊗[A] Q) →+ (J ⊗[DualRing A] N) := (TensorProduct.lift bwdRow).toAddMonoidHom
   refine ⟨fwd, fun _ _ => rfl, ?_⟩
-  have hret : ∀ z, bwd (fwd z) = z := fun z =>
-    TensorProduct.induction_on z (by simp) (fun _ _ => rfl)
-      (fun u v hu hv => by rw [map_add, map_add, hu, hv])
+  have hret : ∀ z, bwd (fwd z) = z := fun z => by
+    induction z using TensorProduct.induction_on with
+    | zero => simp | tmul _ _ => rfl | add u v hu hv => rw [map_add, map_add, hu, hv]
   exact Function.LeftInverse.injective hret
 
 /-- Flatness criterion over `DualRing A`: if `D^2 = 0`, `ker D ⊆ range D`, and `N ⧸ range D` is
@@ -343,9 +343,10 @@ theorem flat_mkModule {N : Type v} [AddCommGroup N] [Module A N]
     (TensorProduct.lid (DualRing A) N).toAddMonoidHom.comp (L.subtype.rTensor N).toAddMonoidHom
   have hcomp0 : ∀ z : L ⊗[DualRing A] N,
       Nim.mkQ (muL z) =
-        (TensorProduct.lid A Q) ((L0.subtype.rTensor Q) (fwd0 (f.rTensor N z))) := fun z =>
-    TensorProduct.induction_on z (by simp)
-      (fun x n => by
+        (TensorProduct.lid A Q) ((L0.subtype.rTensor Q) (fwd0 (f.rTensor N z))) := fun z => by
+    induction z using TensorProduct.induction_on with
+    | zero => simp
+    | tmul x n =>
         have hfx : fwd0 (f.rTensor N (x ⊗ₜ[DualRing A] n)) = (f x) ⊗ₜ[A] Nim.mkQ n :=
           hfwd0 (f x) n
         change Nim.mkQ ((TensorProduct.lid (DualRing A) N) (x.1 ⊗ₜ[DualRing A] n)) =
@@ -354,21 +355,21 @@ theorem flat_mkModule {N : Type v} [AddCommGroup N] [Module A N]
           TensorProduct.lid_tmul]
         change Nim.mkQ (x.1.c0 • n + x.1.c1 • D n) = x.1.c0 • Nim.mkQ n
         have hmem : Nim.mkQ (D n) = 0 := (Submodule.Quotient.mk_eq_zero Nim).mpr ⟨n, rfl⟩
-        rw [map_add, map_smul, map_smul, hmem, smul_zero, add_zero])
-      (fun z₁ z₂ h₁ h₂ => by simp only [map_add, h₁, h₂])
+        rw [map_add, map_smul, map_smul, hmem, smul_zero, add_zero]
+    | add z₁ z₂ h₁ h₂ => simp only [map_add, h₁, h₂]
   have hcomp1 : ∀ w : L1 ⊗[DualRing A] N,
       muL (g.rTensor N w) =
-        barD ((TensorProduct.lid A Q) ((L1.subtype.rTensor Q) (fwd1 w))) := fun w =>
-    TensorProduct.induction_on w (by simp)
-      (fun y n => by
+        barD ((TensorProduct.lid A Q) ((L1.subtype.rTensor Q) (fwd1 w))) := fun w => by
+    induction w using TensorProduct.induction_on with
+    | zero => simp
+    | tmul y n =>
         change (TensorProduct.lid (DualRing A) N) ((g y).1 ⊗ₜ[DualRing A] n) =
           barD ((TensorProduct.lid A Q) ((L1.subtype.rTensor Q) (fwd1 (y ⊗ₜ[DualRing A] n))))
         rw [hfwd1 y n, TensorProduct.lid_tmul, LinearMap.rTensor_tmul, Submodule.coe_subtype,
           TensorProduct.lid_tmul]
         change (0 : A) • n + y.1 • D n = barD (y.1 • Nim.mkQ n)
-        rw [zero_smul, zero_add, map_smul]
-        rfl)
-      (fun w₁ w₂ h₁ h₂ => by simp only [map_add, h₁, h₂])
+        rw [zero_smul, zero_add, map_smul]; rfl
+    | add w₁ w₂ h₁ h₂ => simp only [map_add, h₁, h₂]
   refine (injective_iff_map_eq_zero (L.subtype.rTensor N)).mpr fun u hu => ?_
   have hmu : muL u = 0 := by simp [muL, hu]
   have h0 : (TensorProduct.lid A Q) ((L0.subtype.rTensor Q) (fwd0 (f.rTensor N u))) = 0 := by
@@ -790,21 +791,21 @@ lemma flat_compHom_of_ringEquiv {R : Type u} {S : Type*} [CommRing R] [CommRing 
         change (⟨e.symm (s • y).1, _⟩ : L) ⊗ₜ[R] n = e.symm s • (_ ⊗ₜ[R] n)
         rw [hy, smul_tmul'] }
   let fromS : (LS ⊗[S] N) →+ (L ⊗[R] N) := (TensorProduct.lift fromSBil).toAddMonoidHom
-  have hret : ∀ z : L ⊗[R] N, fromS (toS z) = z := fun z =>
-    TensorProduct.induction_on z (by rw [map_zero, map_zero])
-      (fun x n => by
+  have hret : ∀ z : L ⊗[R] N, fromS (toS z) = z := fun z => by
+    induction z using TensorProduct.induction_on with
+    | zero => rw [map_zero, map_zero]
+    | tmul x n =>
         have hx : (⟨e.symm (e x.1),
             (hmemLS (e x.1)).mp (Ideal.mem_map_of_mem e.toRingHom x.2)⟩ : L) = x :=
           Subtype.ext (e.symm_apply_apply x.1)
-        change (⟨e.symm (e x.1), _⟩ : L) ⊗ₜ[R] n = x ⊗ₜ[R] n
-        rw [hx])
-      (fun u v hu hv => by rw [map_add, map_add, hu, hv])
+        change (⟨e.symm (e x.1), _⟩ : L) ⊗ₜ[R] n = x ⊗ₜ[R] n; rw [hx]
+    | add u v hu hv => rw [map_add, map_add, hu, hv]
   have htoS_inj : Function.Injective toS := Function.LeftInverse.injective hret
   have hcomm : ∀ z : L ⊗[R] N,
       (TensorProduct.lid S N) ((LS.subtype.rTensor N) (toS z)) =
-        (TensorProduct.lid R N) ((L.subtype.rTensor N) z) := fun z =>
-    TensorProduct.induction_on z (by simp) (fun _ _ => rfl)
-      (fun u v hu hv => by simp only [map_add, hu, hv])
+        (TensorProduct.lid R N) ((L.subtype.rTensor N) z) := fun z => by
+    induction z using TensorProduct.induction_on with
+    | zero => simp | tmul _ _ => rfl | add u v hu hv => simp only [map_add, hu, hv]
   have hLS_inj : Function.Injective (LS.subtype.rTensor N) :=
     Module.Flat.iff_rTensor_injective'.mp hflat LS
   refine (injective_iff_map_eq_zero (L.subtype.rTensor N)).mpr fun u hu => ?_
@@ -823,31 +824,31 @@ lemma flat_prod {R : Type u} [CommRing R] {X Y : Type v}
   refine Module.Flat.iff_rTensor_injective'.mpr fun L => ?_
   have hdecomp : ∀ u : L ⊗[R] (X × Y),
       u = (LinearMap.inl R X Y).lTensor L ((LinearMap.fst R X Y).lTensor L u) +
-        (LinearMap.inr R X Y).lTensor L ((LinearMap.snd R X Y).lTensor L u) := fun u =>
-    TensorProduct.induction_on u (by simp)
-      (fun l p => by
+        (LinearMap.inr R X Y).lTensor L ((LinearMap.snd R X Y).lTensor L u) := fun u => by
+    induction u using TensorProduct.induction_on with
+    | zero => simp
+    | tmul l p =>
         change l ⊗ₜ[R] p = l ⊗ₜ[R] (p.1, (0 : Y)) + l ⊗ₜ[R] ((0 : X), p.2)
-        rw [← tmul_add]
-        congr 1
-        exact Prod.ext (add_zero p.1).symm (zero_add p.2).symm)
-      (fun a b ha hb => by
+        rw [← tmul_add]; congr 1
+        exact Prod.ext (add_zero p.1).symm (zero_add p.2).symm
+    | add a b ha hb =>
         simp only [map_add]
         conv_lhs => rw [ha, hb]
-        abel)
+        abel
   have hXi := Module.Flat.iff_rTensor_injective'.mp hX L
   have hYi := Module.Flat.iff_rTensor_injective'.mp hY L
   refine (injective_iff_map_eq_zero _).mpr fun u hu => ?_
   have h1 : L.subtype.rTensor X ((LinearMap.fst R X Y).lTensor L u) = 0 := by
     have hc : L.subtype.rTensor X ((LinearMap.fst R X Y).lTensor L u) =
-        (LinearMap.fst R X Y).lTensor R (L.subtype.rTensor (X × Y) u) :=
-      TensorProduct.induction_on u (by simp) (fun _ _ => rfl)
-        (fun a b ha hb => by simp only [map_add, ha, hb])
+        (LinearMap.fst R X Y).lTensor R (L.subtype.rTensor (X × Y) u) := by
+      clear hu; induction u using TensorProduct.induction_on with
+      | zero => simp | tmul _ _ => rfl | add a b ha hb => simp only [map_add, ha, hb]
     rw [hc, hu, map_zero]
   have h2 : L.subtype.rTensor Y ((LinearMap.snd R X Y).lTensor L u) = 0 := by
     have hc : L.subtype.rTensor Y ((LinearMap.snd R X Y).lTensor L u) =
-        (LinearMap.snd R X Y).lTensor R (L.subtype.rTensor (X × Y) u) :=
-      TensorProduct.induction_on u (by simp) (fun _ _ => rfl)
-        (fun a b ha hb => by simp only [map_add, ha, hb])
+        (LinearMap.snd R X Y).lTensor R (L.subtype.rTensor (X × Y) u) := by
+      clear hu h1; induction u using TensorProduct.induction_on with
+      | zero => simp | tmul _ _ => rfl | add a b ha hb => simp only [map_add, ha, hb]
     rw [hc, hu, map_zero]
   have hu1 : (LinearMap.fst R X Y).lTensor L u = 0 := hXi (by rwa [map_zero])
   have hu2 : (LinearMap.snd R X Y).lTensor L u = 0 := hYi (by rwa [map_zero])
@@ -923,13 +924,13 @@ theorem retraction_of_flat_lift {i0 : M0 →ₗ[A] P1} {d1 : P1 →ₗ[A] P0} {e
     suffices ∀ t : (R ⧸ I) ⊗[R] F, ∃ z : F, (1 : R ⧸ I) ⊗ₜ[R] z = t by
       obtain ⟨z, hz⟩ := this (e.symm n)
       exact ⟨z, by change e ((1 : R ⧸ I) ⊗ₜ[R] z) = n; rw [hz, e.apply_symm_apply]⟩
-    intro t
-    refine TensorProduct.induction_on t ⟨0, tmul_zero _ _⟩ ?_ ?_
-    · intro s z
+    intro t; induction t using TensorProduct.induction_on with
+    | zero => exact ⟨0, tmul_zero _ _⟩
+    | tmul s z =>
       obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective s
       exact ⟨r • z, by rw [← smul_tmul, hRsmulOne]⟩
-    · rintro _ _ ⟨z₁, rfl⟩ ⟨z₂, rfl⟩
-      exact ⟨z₁ + z₂, tmul_add _ z₁ z₂⟩
+    | add _ _ h₁ h₂ =>
+      rcases h₁ with ⟨z₁, rfl⟩; rcases h₂ with ⟨z₂, rfl⟩; exact ⟨z₁ + z₂, tmul_add _ z₁ z₂⟩
   have hq_ker : ∀ z : F, q z = 0 ↔ ∃ y : F, TruncCubic.genX2 A • y = z := fun z => by
     change e ((1 : R ⧸ I) ⊗ₜ[R] z) = 0 ↔ _
     rw [map_eq_zero_iff e e.injective]
@@ -1179,8 +1180,8 @@ private lemma cubicAugTensor_injective {F : Type w} [AddCommGroup F] [Module A F
         exact smul_tmul' (TruncCubic.ofConst a) x z }
   let bwd : (J ⊗[A] Q) →+ (J ⊗[TruncCubic A] F) := (TensorProduct.lift bwdRow).toAddMonoidHom
   refine ⟨fwd, fun _ _ => rfl, Function.LeftInverse.injective (g := bwd) fun t => ?_⟩
-  exact TensorProduct.induction_on t (by rw [map_zero, map_zero]) (fun _ _ => rfl)
-    (fun u v hu hv => by rw [map_add, map_add, hu, hv])
+  induction t using TensorProduct.induction_on with
+  | zero => simp | tmul _ _ => rfl | add u v hu hv => rw [map_add, map_add, hu, hv]
 
 /-- Flatness criterion over `TruncCubic A`: if `T^3 = 0`, `ker T ⊆ range T^2`, `ker T^2 ⊆ range T`,
 and `F ⧸ range T` is flat over `A`, then `F` is flat over `TruncCubic A`. -/
@@ -1312,8 +1313,10 @@ theorem TruncCubic.flat_mkModule {F : Type w} [AddCommGroup F] [Module A F]
     (TensorProduct.lid R F).toAddMonoidHom.comp (L.subtype.rTensor F).toAddMonoidHom
   have hc0 : ∀ u : L ⊗[R] F,
       Tim.mkQ (muL u) = (TensorProduct.lid A Q) (L0.subtype.rTensor Q (fwd0 (f0.rTensor F u))) :=
-    fun u => TensorProduct.induction_on u (by simp)
-      (fun x z => by
+    fun u => by
+      induction u using TensorProduct.induction_on with
+      | zero => simp
+      | tmul x z =>
         change Tim.mkQ ((TensorProduct.lid R F) (x.1 ⊗ₜ[R] z)) =
           (TensorProduct.lid A Q) (L0.subtype.rTensor Q (fwd0 (f0 x ⊗ₜ[R] z)))
         rw [hfwd0, TensorProduct.lid_tmul, LinearMap.rTensor_tmul, Submodule.coe_subtype,
@@ -1322,13 +1325,15 @@ theorem TruncCubic.flat_mkModule {F : Type w} [AddCommGroup F] [Module A F]
         have h1 : Tim.mkQ (T z) = 0 := (Submodule.Quotient.mk_eq_zero Tim).mpr ⟨z, rfl⟩
         have h2 : Tim.mkQ (T (T z)) = 0 := (Submodule.Quotient.mk_eq_zero Tim).mpr ⟨T z, rfl⟩
         rw [map_add, map_add, map_smul, map_smul, map_smul, h1, h2,
-          smul_zero, smul_zero, add_zero, add_zero])
-      (fun a b ha hb => by simp only [map_add, ha, hb])
+          smul_zero, smul_zero, add_zero, add_zero]
+      | add a b ha hb => simp only [map_add, ha, hb]
   have hc1 : ∀ v : L' ⊗[R] F,
       T2im.mkQ (muL (g0.rTensor F v)) =
         barT1 ((TensorProduct.lid A Q) (L1.subtype.rTensor Q (fwd1 (f1.rTensor F v)))) :=
-    fun v => TensorProduct.induction_on v (by simp)
-      (fun y z => by
+    fun v => by
+      induction v using TensorProduct.induction_on with
+      | zero => simp
+      | tmul y z =>
         change T2im.mkQ ((TensorProduct.lid R F) (y.1 ⊗ₜ[R] z)) =
           barT1 ((TensorProduct.lid A Q) (L1.subtype.rTensor Q (fwd1 (f1 y ⊗ₜ[R] z))))
         rw [hfwd1, TensorProduct.lid_tmul, LinearMap.rTensor_tmul, Submodule.coe_subtype,
@@ -1337,22 +1342,22 @@ theorem TruncCubic.flat_mkModule {F : Type w} [AddCommGroup F] [Module A F]
           barT1 (y.1.c1 • Tim.mkQ z)
         have h2 : T2im.mkQ (T (T z)) = 0 := (Submodule.Quotient.mk_eq_zero T2im).mpr ⟨z, rfl⟩
         rw [y.2.2, zero_smul, zero_add, map_add, map_smul, map_smul, h2, smul_zero, add_zero,
-          map_smul]
-        rfl)
-      (fun a b ha hb => by simp only [map_add, ha, hb])
+          map_smul]; rfl
+      | add a b ha hb => simp only [map_add, ha, hb]
   have hc2 : ∀ w : L2 ⊗[R] F,
       muL (g0.rTensor F (g1.rTensor F w)) =
         barT2 ((TensorProduct.lid A Q) (L2.subtype.rTensor Q (fwd2 w))) :=
-    fun w => TensorProduct.induction_on w (by simp)
-      (fun x z => by
+    fun w => by
+      induction w using TensorProduct.induction_on with
+      | zero => simp
+      | tmul x z =>
         change (TensorProduct.lid R F) ((⟨0, 0, x.1⟩ : R) ⊗ₜ[R] z) =
           barT2 ((TensorProduct.lid A Q) (L2.subtype.rTensor Q (fwd2 (x ⊗ₜ[R] z))))
         rw [hfwd2, TensorProduct.lid_tmul, LinearMap.rTensor_tmul, Submodule.coe_subtype,
           TensorProduct.lid_tmul]
         change (0 : A) • z + (0 : A) • T z + x.1 • T (T z) = barT2 (x.1 • Tim.mkQ z)
-        rw [zero_smul, zero_smul, add_zero, zero_add, map_smul]
-        rfl)
-      (fun a b ha hb => by simp only [map_add, ha, hb])
+        rw [zero_smul, zero_smul, add_zero, zero_add, map_smul]; rfl
+      | add a b ha hb => simp only [map_add, ha, hb]
   refine (injective_iff_map_eq_zero _).mpr fun u hu => ?_
   have hmu : muL u = 0 := by simp [muL, hu]
   have hL0 := Module.Flat.iff_rTensor_injective'.mp hflat L0
@@ -1573,20 +1578,20 @@ theorem exists_flat_lift_of_retraction {i0 : M0 →ₗ[A] P1} {d1 : P1 →ₗ[A]
   let liftMap : ((R ⧸ I) ⊗[R] F) →ₗ[R ⧸ I] N :=
     { toFun := TensorProduct.lift psiBil
       map_add' := map_add (TensorProduct.lift psiBil)
-      map_smul' := fun s t =>
-        TensorProduct.induction_on t (by simp)
-          (fun s' z => by
-            change (s * s') • psi z = s • (s' • psi z)
-            exact mul_smul s s' (psi z))
-          (fun u v hu hv => by rw [smul_add, map_add, hu, hv, map_add, smul_add]) }
-  have hred : ∀ t : (R ⧸ I) ⊗[R] F, ∃ z : F, (1 : R ⧸ I) ⊗ₜ[R] z = t := fun t =>
-    TensorProduct.induction_on t ⟨0, tmul_zero _ _⟩
-      (fun s z => by
+      map_smul' := fun s t => by
+        induction t using TensorProduct.induction_on with
+        | zero => simp
+        | tmul s' z => change (s * s') • psi z = s • (s' • psi z); exact mul_smul s s' (psi z)
+        | add u v hu hv => rw [smul_add, map_add, hu, hv, map_add, smul_add] }
+  have hred : ∀ t : (R ⧸ I) ⊗[R] F, ∃ z : F, (1 : R ⧸ I) ⊗ₜ[R] z = t := fun t => by
+    induction t using TensorProduct.induction_on with
+    | zero => exact ⟨0, tmul_zero _ _⟩
+    | tmul s z =>
         obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective s
-        refine ⟨r • z, ?_⟩
-        rw [← smul_tmul, Algebra.smul_def, mul_one]
-        rfl)
-      (fun _ _ ⟨z₁, h₁⟩ ⟨z₂, h₂⟩ => ⟨z₁ + z₂, by rw [tmul_add, h₁, h₂]⟩)
+        refine ⟨r • z, ?_⟩; rw [← smul_tmul, Algebra.smul_def, mul_one]; rfl
+    | add _ _ h₁ h₂ =>
+        rcases h₁ with ⟨z₁, h₁⟩; rcases h₂ with ⟨z₂, h₂⟩
+        exact ⟨z₁ + z₂, by rw [tmul_add, h₁, h₂]⟩
   have hbij : Function.Bijective liftMap :=
     ⟨(injective_iff_map_eq_zero liftMap).mpr fun t ht => by
         obtain ⟨z, rfl⟩ := hred t
@@ -2182,33 +2187,31 @@ theorem mathoverflow_289825 :
       invFun := fun n0 => tFwd (eLift.symm (ULift.up n0))
       map_add' := fun t₁ t₂ => by rw [map_add, map_add]; rfl
       map_smul' := fun s0 t => by
-        have htb : tBwd (s0 • t) = eQ.symm s0 • tBwd t :=
-          TensorProduct.induction_on t (by simp)
-            (fun s' z => by
+        have htb : tBwd (s0 • t) = eQ.symm s0 • tBwd t := by
+          induction t using TensorProduct.induction_on with
+          | zero => simp
+          | tmul s' z =>
               change eQ.symm (s0 * s') ⊗ₜ[R] z = eQ.symm s0 • (eQ.symm s' ⊗ₜ[R] z)
-              rw [map_mul]
-              rfl)
-            (fun u v hu hv => by rw [smul_add, map_add, hu, hv, map_add, smul_add])
+              rw [map_mul]; rfl
+          | add u v hu hv => rw [smul_add, map_add, hu, hv, map_add, smul_add]
         change (eLift (tBwd (s0 • t))).down = s0 • (eLift (tBwd t)).down
         rw [htb, eLift.map_smul]
         change (eQ (eQ.symm s0)) • (eLift (tBwd t)).down = _
         rw [eQ.apply_symm_apply]
       left_inv := fun t => by
-        have hcomp : tFwd (tBwd t) = t :=
-          TensorProduct.induction_on t (by simp)
-            (fun s0 z => by
-              change eQ (eQ.symm s0) ⊗ₜ[R0] z = s0 ⊗ₜ[R0] z
-              rw [eQ.apply_symm_apply])
-            (fun u v hu hv => by rw [map_add, map_add, hu, hv])
+        have hcomp : tFwd (tBwd t) = t := by
+          induction t using TensorProduct.induction_on with
+          | zero => simp
+          | tmul s0 z => change eQ (eQ.symm s0) ⊗ₜ[R0] z = s0 ⊗ₜ[R0] z; rw [eQ.apply_symm_apply]
+          | add u v hu hv => rw [map_add, map_add, hu, hv]
         change tFwd (eLift.symm (eLift (tBwd t))) = t
         rw [eLift.symm_apply_apply, hcomp]
       right_inv := fun n0 => by
-        have hcomp : ∀ t : (R ⧸ I) ⊗[R] F, tBwd (tFwd t) = t := fun t =>
-          TensorProduct.induction_on t (by simp)
-            (fun s z => by
-              change eQ.symm (eQ s) ⊗ₜ[R] z = s ⊗ₜ[R] z
-              rw [eQ.symm_apply_apply])
-            (fun u v hu hv => by rw [map_add, map_add, hu, hv])
+        have hcomp : ∀ t : (R ⧸ I) ⊗[R] F, tBwd (tFwd t) = t := fun t => by
+          induction t using TensorProduct.induction_on with
+          | zero => simp
+          | tmul s z => change eQ.symm (eQ s) ⊗ₜ[R] z = s ⊗ₜ[R] z; rw [eQ.symm_apply_apply]
+          | add u v hu hv => rw [map_add, map_add, hu, hv]
         change (eLift (tBwd (tFwd (eLift.symm (ULift.up n0))))).down = n0
         rw [hcomp, eLift.apply_symm_apply] }
   exact (hnoLift F hFflat0).false iso0
